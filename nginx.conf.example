@@ -1,0 +1,36 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Reverse proxy para producción — Igniral API Demo
+# ═══════════════════════════════════════════════════════════════════════════
+#
+# TUTORIAL: En producción NO existe el proxy de Vite.
+# Este nginx replica las mismas reglas que vite.config.ts:
+#   /api/auth/* → auth.igniral.io
+#   /api/app/*  → tu-app.igniral.io
+#   /*          → archivos estáticos de dist/ (SPA fallback a index.html)
+#
+# Servir dist/ como archivos estáticos en / y proxy API a Igniral
+
+server {
+    listen 80;
+    server_name demo.example.com;
+    root /var/www/igniral-consume-api-demo/dist;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /api/auth/ {
+        proxy_pass https://auth.igniral.io/;
+        proxy_set_header Host auth.igniral.io;
+        proxy_set_header Origin https://auth.igniral.io;
+        proxy_ssl_server_name on;
+    }
+
+    location /api/app/ {
+        proxy_pass https://storyhub-v2.igniral.io/;
+        proxy_set_header Host storyhub-v2.igniral.io;
+        proxy_set_header Origin https://storyhub-v2.igniral.io;
+        proxy_ssl_server_name on;
+    }
+}
