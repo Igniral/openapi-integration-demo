@@ -1,50 +1,182 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
- * vite.config.ts — Proxy de desarrollo hacia Igniral
+ * vite.config.ts — Development proxy to Igniral
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * TUTORIAL: ¿Por qué necesitamos un proxy?
+ * TUTORIAL: Why do we need a proxy?
  *
- * En desarrollo, tu frontend corre en `http://localhost:3001` pero Igniral vive
- * en dominios distintos (`auth.igniral.io` y `tu-app.igniral.io`). Llamar a esos
- * dominios directamente desde el navegador provocaría errores CORS.
+ * In development, the frontend runs on `http://localhost:3001` but Igniral lives
+ * on different domains (`auth.igniral.io` and your app subdomain). Calling those
+ * domains directly from the browser would trigger CORS errors.
  *
- * Vite resuelve esto reenviando peticiones locales al backend real:
+ * Vite forwards local requests to the real backend:
  *
- *   Frontend llama:  GET /api/app/api/corpus
- *   Vite reescribe:  GET https://storyhub-v2.igniral.io/api/corpus
+ *   Frontend calls:  GET /api/app/api/demo
+ *   Vite rewrites:   GET https://igniralconsumeapi-b69a268a.igniral.io/api/demo
  *
- * En PRODUCCIÓN el proxy de Vite NO existe. Debes configurar nginx/Cloudflare
- * con las mismas reglas (ver nginx.conf.example).
+ * In PRODUCTION the Vite proxy does NOT exist. Configure nginx/Cloudflare
+ * with the same rules (see nginx.conf.example).
  *
- * Variables leídas desde `.env`:
- *   VITE_IGNIRAL_AUTH_URL  → servicio de autenticación
- *   VITE_IGNIRAL_APP_URL   → API de datos de tu aplicación
- *   VITE_DEV_PORT          → puerto local (default 3001)
+ * Variables read from `.env`:
+ *   VITE_IGNIRAL_AUTH_URL  → authentication service
+ *   VITE_IGNIRAL_APP_URL   → data API for your application
+ *   VITE_DEV_PORT          → local port (default 3001)
  */
-import { defineConfig, loadEnv } from 'vite';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
+/** Dev-only middleware: streams Igniral file bytes (follows GCS redirect server-side). */
+function fileContentPlugin(appUrl: string): Plugin {
+  return {
+    name: 'igniral-file-content',
+    configureServer(server) {
+      server.middlewares.use('/api/file-content', (req, res) => {
+        void handleFileContent(req, res, appUrl);
+      });
+    },
+  };
+}
+
+async function handleFileContent(
+  req: IncomingMessage,
+  res: ServerResponse,
+  appUrl: string,
+): Promise<void> {
+  if (req.method !== 'GET') {
+    res.statusCode = 405;
+    res.end('Method not allowed');
+    return;
+  }
+
+  const id = req.url?.match(/^\/([0-9a-f-]{36})(?:\?.*)?$/i)?.[1];
+  if (!id) {
+    res.statusCode = 400;
+    res.end('Missing file id');
+    return;
+  }
+
+  const auth = req.headers.authorization;
+  if (typeof auth !== 'string') {
+    res.statusCode = 401;
+    res.end('Authorization required');
+    return;
+  }
+
+  try {
+    const upstream = await fetch(`${appUrl}/api/files/${id}/file`, {
+      headers: { Authorization: auth, Accept: '*/*' },
+      redirect: 'follow',
+    });
+
+    if (!upstream.ok) {
+      res.statusCode = upstream.status;
+      res.end(`Upstream returned ${upstream.status}`);
+      return;
+    }
+
+    const contentType = upstream.headers.get('content-type');
+    if (contentType) {
+      res.setHeader('Content-Type', contentType);
+    }
+    const disposition = upstream.headers.get('content-disposition');
+    if (disposition) {
+      res.setHeader('Content-Disposition', disposition);
+    }
+
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+    res.end(buffer);
+  } catch {
+    res.statusCode = 502;
+    res.end('File content fetch failed');
+  }
+}
+
+/** Dev-only middleware: fetches external file URLs server-side (bypasses browser CORS). */
+function fileProxyPlugin(): Plugin {
+  return {
+    name: 'igniral-file-proxy',
+    configureServer(server) {
+      server.middlewares.use('/api/file-proxy', (req, res) => {
+        void handleFileProxy(req, res);
+      });
+    },
+  };
+}
+
+async function handleFileProxy(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const query = req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  const target = new URLSearchParams(query).get('url');
+
+  if (!target) {
+    res.statusCode = 400;
+    res.end('Missing url parameter');
+    return;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(target);
+  } catch {
+    res.statusCode = 400;
+    res.end('Invalid url parameter');
+    return;
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol)) {
+    res.statusCode = 400;
+    res.end('Only http(s) URLs are allowed');
+    return;
+  }
+
+  try {
+    const headers: Record<string, string> = {};
+    const auth = req.headers.authorization;
+    if (typeof auth === 'string') {
+      headers.Authorization = auth;
+    }
+
+    const upstream = await fetch(target, { headers, redirect: 'follow' });
+    if (!upstream.ok) {
+      res.statusCode = upstream.status;
+      res.end(`Upstream returned ${upstream.status}`);
+      return;
+    }
+
+    const contentType = upstream.headers.get('content-type');
+    if (contentType) {
+      res.setHeader('Content-Type', contentType);
+    }
+    const disposition = upstream.headers.get('content-disposition');
+    if (disposition) {
+      res.setHeader('Content-Disposition', disposition);
+    }
+
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+    res.end(buffer);
+  } catch {
+    res.statusCode = 502;
+    res.end('File proxy fetch failed');
+  }
+}
+
 export default defineConfig(({ mode }) => {
-  /** Carga todas las variables del archivo .env para este modo (development/production) */
   const env = loadEnv(mode, process.cwd(), '');
 
   const authUrl = env.VITE_IGNIRAL_AUTH_URL || 'https://auth.igniral.io';
-  const appUrl = env.VITE_IGNIRAL_APP_URL || 'https://storyhub-v2.igniral.io';
+  const appUrl = env.VITE_IGNIRAL_APP_URL || 'https://igniralconsumeapi-b69a268a.igniral.io';
   const port = Number(env.VITE_DEV_PORT || 3001);
 
   return {
-    plugins: [react()],
+    plugins: [react(), fileContentPlugin(appUrl), fileProxyPlugin()],
     server: {
       port,
       proxy: {
         /**
-         * Proxy AUTH — todas las rutas /api/auth/* van a auth.igniral.io
+         * AUTH proxy — all /api/auth/* routes go to auth.igniral.io
          *
-         * Ejemplo:
+         * Example:
          *   /api/auth/api/oauth/login  →  https://auth.igniral.io/api/oauth/login
-         *
-         * El `rewrite` elimina el prefijo `/api/auth` antes de reenviar.
          */
         '/api/auth': {
           target: authUrl,
@@ -54,12 +186,10 @@ export default defineConfig(({ mode }) => {
         },
 
         /**
-         * Proxy APP — todas las rutas /api/app/* van a tu subdominio Igniral
+         * APP proxy — all /api/app/* routes go to your Igniral app subdomain
          *
-         * Ejemplo:
-         *   /api/app/api/corpus  →  https://storyhub-v2.igniral.io/api/corpus
-         *
-         * Todas las peticiones CRUD usan este prefijo (ver src/api/config.ts).
+         * Example:
+         *   /api/app/api/demo  →  https://igniralconsumeapi-b69a268a.igniral.io/api/demo
          */
         '/api/app': {
           target: appUrl,

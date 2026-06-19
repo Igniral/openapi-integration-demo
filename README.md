@@ -1,18 +1,21 @@
 # Igniral Consume API Demo
 
-Cliente demo **documentado como tutorial** para consumir **Igniral Auth** + **storyhub-v2 API** (CRUD corpus). Cada archivo fuente incluye comentarios descriptivos sobre endpoints, flujos y patrones replicables.
+Tutorial-style demo client for **Igniral Auth** + **IgniralConsumeAPI** (`/api/demo` CRUD). Source files include comments describing endpoints, flows, and reusable patterns.
 
-## Ruta de aprendizaje (lee el código en este orden)
+The API contract is defined in [igniralconsumeapi-openapi.yaml](./igniralconsumeapi-openapi.yaml).
 
-1. `vite.config.ts` — proxy dev y por qué evita CORS
-2. `src/api/config.ts` — cliente HTTP + login (núcleo de la integración)
-3. `src/context/AuthContext.tsx` — sesión JWT en el cliente
-4. `src/pages/Login.tsx` + `AuthCallback.tsx` — auth email y Google OAuth
-5. `src/services/corpusService.ts` — patrón CRUD para cualquier recurso Igniral
-6. `src/api/twoFactorApi.ts` + `pages/Settings.tsx` — 2FA TOTP
-7. `src/api/passwordApi.ts` — recuperación de contraseña
+## Learning path (read the code in this order)
 
-## Inicio rápido
+1. `vite.config.ts` — dev proxy and why it avoids CORS
+2. `src/api/config.ts` — HTTP client + login (core integration)
+3. `src/context/AuthContext.tsx` — JWT session on the client
+4. `src/pages/Login.tsx` + `AuthCallback.tsx` — email auth and Google OAuth
+5. `src/services/demoService.ts` — CRUD pattern for any Igniral resource
+6. `src/services/filesService.ts` + `pages/Files*` — multipart file upload
+7. `src/api/twoFactorApi.ts` + `pages/Settings.tsx` — 2FA TOTP
+8. `src/api/passwordApi.ts` — password recovery
+
+## Quick start
 
 ```bash
 cp .env.example .env
@@ -20,67 +23,87 @@ npm install
 npm run dev
 ```
 
-Abre [http://localhost:3001](http://localhost:3001).
+Open [http://localhost:3001](http://localhost:3001).
 
-### Requisitos Igniral
+### Igniral prerequisites
 
-1. Usuario en la app `storyhub-v2` con permisos CRUD sobre `/corpus`
-2. Redirect URI registrada: `http://localhost:3001/auth/callback`
-3. Google Sign-In habilitado en el dashboard (para OAuth)
+1. User in **IgniralConsumeAPI** with CRUD permissions on `/api/demo`
+2. Registered redirect URI: `http://localhost:3001/auth/callback`
+3. Google Sign-In enabled in the dashboard (for OAuth)
 
 ## Scripts
 
-| Comando | Descripción |
+| Command | Description |
 |---------|-------------|
-| `npm run dev` | Dev server con proxy a Igniral (puerto 3001) |
-| `npm run build` | Build de producción en `dist/` |
-| `npm run preview` | Preview del build local |
+| `npm run dev` | Dev server with proxy to Igniral (port 3001) |
+| `npm run build` | Production build in `dist/` |
+| `npm run preview` | Preview local build |
 
-## Variables de entorno
+## Environment variables
 
-| Variable | Default | Descripción |
+| Variable | Default | Description |
 |----------|---------|-------------|
-| `VITE_IGNIRAL_AUTH_URL` | `https://auth.igniral.io` | Servicio de auth |
-| `VITE_IGNIRAL_APP_URL` | `https://storyhub-v2.igniral.io` | API de datos |
-| `VITE_IGNIRAL_APPLICATION_ID` | (UUID storyhub) | ID de aplicación |
-| `VITE_DEV_PORT` | `3001` | Puerto dev |
+| `VITE_IGNIRAL_AUTH_URL` | `https://auth.igniral.io` | Auth service |
+| `VITE_IGNIRAL_APP_URL` | `https://igniralconsumeapi-b69a268a.igniral.io` | Data API |
+| `VITE_DEV_PORT` | `3001` | Dev server port |
 
-## Arquitectura (dev)
+## Architecture (development)
 
 ```
 Browser → localhost:3001/api/auth/* → auth.igniral.io
-        → localhost:3001/api/app/*  → storyhub-v2.igniral.io
+        → localhost:3001/api/app/*  → igniralconsumeapi-b69a268a.igniral.io
 ```
 
-## Funcionalidades
+## Features
 
-| Fase | Feature | Ruta / endpoint |
+| Phase | Feature | Route / endpoint |
 |------|---------|-----------------|
-| 1 | Login email/password | `POST /api/auth/api/oauth/login` |
+| 1 | Email/password login | `POST /api/auth/api/oauth/login` |
 | 2 | Google OAuth | `/auth/callback` |
-| 3 | CRUD corpus | `GET/POST/PUT/DELETE /api/app/api/corpus` |
-| 4 | 2FA TOTP | `/settings`, `verify-2fa` en login |
-| 5 | Recuperación contraseña | `/forgot-password`, `/reset-password` |
-| 6 | Producción | Ver `nginx.conf.example` |
+| 3 | Demo CRUD | `GET/POST/PUT/DELETE /api/app/api/demo` |
+| 4 | File upload | `GET/POST/DELETE /api/app/api/files` |
+| 5 | 2FA TOTP | `/settings`, `verify-2fa` on login |
+| 6 | Password recovery | `/forgot-password`, `/reset-password` |
+| 7 | Production | See `nginx.conf.example` |
 
-## Producción
+## Production
 
-El proxy de Vite **no** aplica en build estático. Usa reverse proxy:
+The Vite proxy does **not** apply to static builds. Use a reverse proxy:
 
 ```bash
 npm run build
-# Servir dist/ + nginx según nginx.conf.example
+# Serve dist/ + nginx per nginx.conf.example
 ```
 
-## Estructura
+## Project structure
 
 ```
 src/
 ├── api/           config, twoFactorApi, passwordApi
 ├── context/       AuthContext
-├── services/      corpusService
-├── components/    Layout, CorpusForm
-└── pages/         Login, Corpus*, Settings, Forgot/Reset password
+├── services/      demoService, filesService
+├── components/    Layout, DemoForm, FileUploadZone
+└── pages/         Login, Demo*, Files*, Settings, Forgot/Reset password
 ```
 
-Ver [PLAN.md](./PLAN.md) para el diseño original.
+See [PLAN.md](./PLAN.md) for the original design notes.
+
+## Troubleshooting
+
+### `Read-only mode: Application limit exceeded (2/1)`
+
+This comes from **Igniral**, not from this demo client. Your tenant has more applications than your plan allows (e.g. 2 apps on a 1-app plan). Igniral blocks **writes** (POST, PUT, DELETE) until you:
+
+1. Open the [Igniral dashboard](https://igniral.io) → **Applications**
+2. **Delete or archive** an unused application (e.g. old `storyhub-v2` if you no longer need it), **or**
+3. **Upgrade** your plan to allow more applications
+
+**Reads** (GET list/detail) may still work in read-only mode. The app shows a banner and disables create/edit/delete when this limit is detected.
+
+### Wrong API or credentials
+
+If you see *resource not found* or *access denied* (without read-only wording), verify `.env`:
+
+- `VITE_IGNIRAL_APP_URL=https://igniralconsumeapi-b69a268a.igniral.io`
+
+Restart `npm run dev` after changing `.env`, then sign in again (clear `localStorage` if you switched apps).

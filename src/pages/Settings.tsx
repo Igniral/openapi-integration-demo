@@ -1,16 +1,7 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
- * Settings.tsx — Configuración de 2FA (TOTP) self-service
+ * Settings.tsx — Self-service 2FA (TOTP) configuration
  * ═══════════════════════════════════════════════════════════════════════════
- *
- * TUTORIAL: Gestión 2FA post-login (ver twoFactorApi.ts para endpoints)
- *
- * Máquina de estados `step`:
- *   status         → muestra si 2FA está on/off y botones de acción
- *   setup          → muestra QR + pide código para confirmar enable
- *   verify-disable → pide código TOTP para desactivar
- *
- * Restricción Igniral: usuarios Google OAuth tienen canEnable2fa=false.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader2, Shield, ShieldCheck, ShieldOff } from 'lucide-react';
@@ -23,7 +14,6 @@ import {
   TwoFactorStatus,
 } from '../api/twoFactorApi';
 
-/** Pasos del wizard de configuración 2FA en UI */
 type Step = 'status' | 'setup' | 'verify-enable' | 'verify-disable';
 
 const Settings: React.FC = () => {
@@ -37,14 +27,13 @@ const Settings: React.FC = () => {
   const [codeDigits, setCodeDigits] = useState<string[]>(['', '', '', '', '', '']);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
-  /** Carga estado inicial desde GET /user/2fa/status */
   const fetchStatus = async () => {
     setLoading(true);
     setError('');
     try {
       setStatus(await get2faStatus());
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al cargar 2FA');
+      setError(err instanceof Error ? err.message : 'Failed to load 2FA status');
     } finally {
       setLoading(false);
     }
@@ -54,10 +43,8 @@ const Settings: React.FC = () => {
     void fetchStatus();
   }, []);
 
-  /** Concatena los 6 inputs en un string TOTP */
   const getFullCode = () => codeDigits.join('');
 
-  /** Paso 1 enable: POST /user/2fa/setup → obtiene QR */
   const handleSetup = async () => {
     setActionLoading(true);
     setError('');
@@ -65,58 +52,55 @@ const Settings: React.FC = () => {
       setSetupData(await setup2fa());
       setStep('setup');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al iniciar setup');
+      setError(err instanceof Error ? err.message : 'Failed to start setup');
     } finally {
       setActionLoading(false);
     }
   };
 
-  /** Paso 2 enable: POST /user/2fa/enable con código del autenticador */
   const handleEnable = async () => {
     const code = getFullCode();
     if (code.length !== 6) {
-      setError('Ingresa el código de 6 dígitos');
+      setError('Enter the 6-digit code');
       return;
     }
     setActionLoading(true);
     setError('');
     try {
       await enable2fa(code);
-      setSuccess('2FA habilitado correctamente');
+      setSuccess('2FA enabled successfully');
       setStep('status');
       setCodeDigits(['', '', '', '', '', '']);
       setSetupData(null);
       await fetchStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Código inválido');
+      setError(err instanceof Error ? err.message : 'Invalid code');
     } finally {
       setActionLoading(false);
     }
   };
 
-  /** POST /user/2fa/disable — requiere código TOTP vigente */
   const handleDisable = async () => {
     const code = getFullCode();
     if (code.length !== 6) {
-      setError('Ingresa el código de 6 dígitos');
+      setError('Enter the 6-digit code');
       return;
     }
     setActionLoading(true);
     setError('');
     try {
       await disable2fa(code);
-      setSuccess('2FA deshabilitado');
+      setSuccess('2FA disabled');
       setStep('status');
       setCodeDigits(['', '', '', '', '', '']);
       await fetchStatus();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Código inválido');
+      setError(err instanceof Error ? err.message : 'Invalid code');
     } finally {
       setActionLoading(false);
     }
   };
 
-  /** Bloque reutilizable de 6 inputs numéricos para códigos TOTP */
   const codeInputs = (
     <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', margin: '1rem 0' }}>
       {codeDigits.map((digit, i) => (
@@ -134,8 +118,7 @@ const Settings: React.FC = () => {
             setCodeDigits(next);
             if (v && i < 5) inputRefs.current[i + 1]?.focus();
           }}
-          className="form-control"
-          style={{ width: '44px', textAlign: 'center', fontSize: '1.25rem' }}
+          className="form-control totp-input"
         />
       ))}
     </div>
@@ -143,7 +126,7 @@ const Settings: React.FC = () => {
 
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
+      <div className="loading-center">
         <Loader2 size={32} className="spin" style={{ color: 'var(--accent-primary)' }} />
       </div>
     );
@@ -151,8 +134,11 @@ const Settings: React.FC = () => {
 
   return (
     <div className="animate-fade">
-      <h1 className="heading-xl">Configuración</h1>
-      <p className="text-muted" style={{ marginBottom: '1.5rem' }}>Autenticación de dos factores (TOTP)</p>
+      <div className="page-intro" style={{ marginBottom: '1.5rem' }}>
+        <span className="page-eyebrow">Account</span>
+        <h1 className="heading-xl">Settings</h1>
+        <p className="text-muted" style={{ marginTop: '0.5rem' }}>Manage two-factor authentication for your account.</p>
+      </div>
 
       {success && <div className="alert alert-success">{success}</div>}
       {error && <div className="alert alert-error">{error}</div>}
@@ -163,7 +149,7 @@ const Settings: React.FC = () => {
           <div>
             <h2 className="heading-md">2FA</h2>
             <p className="text-muted" style={{ fontSize: '0.85rem' }}>
-              {status?.totpEnabled ? 'Habilitado' : 'Deshabilitado'}
+              {status?.totpEnabled ? 'Enabled' : 'Disabled'}
               {status?.authenticationMethod ? ` · ${status.authenticationMethod}` : ''}
             </p>
           </div>
@@ -173,22 +159,22 @@ const Settings: React.FC = () => {
           <>
             {status.canEnable2fa === false && !status.totpEnabled ? (
               <div className="alert alert-warning">
-                2FA solo está disponible para cuentas con email/contraseña (no OAuth).
+                2FA is only available for email/password accounts (not OAuth).
               </div>
             ) : status.totpEnabled ? (
               <>
                 <p className="text-muted" style={{ marginBottom: '1rem' }}>
-                  Para desactivar, confirma con un código TOTP.
+                  To disable, confirm with a TOTP code.
                 </p>
                 <button type="button" className="btn btn-danger" onClick={() => setStep('verify-disable')}>
                   <ShieldOff size={16} />
-                  Deshabilitar 2FA
+                  Disable 2FA
                 </button>
               </>
             ) : (
               <button type="button" className="btn btn-primary" onClick={() => void handleSetup()} disabled={actionLoading}>
                 {actionLoading ? <Loader2 size={16} className="spin" /> : <ShieldCheck size={16} />}
-                Configurar 2FA
+                Set up 2FA
               </button>
             )}
           </>
@@ -200,21 +186,21 @@ const Settings: React.FC = () => {
             {setupData.qrCode && (
               <img
                 src={setupData.qrCode.startsWith('data:') ? setupData.qrCode : `data:image/png;base64,${setupData.qrCode}`}
-                alt="QR 2FA"
+                alt="2FA QR code"
                 style={{ maxWidth: '200px', margin: '0 auto 1rem', display: 'block', borderRadius: '8px' }}
               />
             )}
             <p style={{ fontSize: '0.8rem', wordBreak: 'break-all', marginBottom: '1rem' }}>
               Secret: <code>{setupData.secret}</code>
             </p>
-            <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Ingresa el código para confirmar:</p>
+            <p className="text-muted" style={{ marginBottom: '0.5rem' }}>Enter the code to confirm:</p>
             {codeInputs}
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <button type="button" className="btn btn-primary" onClick={() => void handleEnable()} disabled={actionLoading}>
-                Habilitar
+                Enable
               </button>
               <button type="button" className="btn btn-secondary" onClick={() => { setStep('status'); setSetupData(null); }}>
-                Cancelar
+                Cancel
               </button>
             </div>
           </>
@@ -222,14 +208,14 @@ const Settings: React.FC = () => {
 
         {step === 'verify-disable' && (
           <>
-            <p className="text-muted">Código TOTP para deshabilitar:</p>
+            <p className="text-muted">TOTP code to disable:</p>
             {codeInputs}
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <button type="button" className="btn btn-danger" onClick={() => void handleDisable()} disabled={actionLoading}>
-                Confirmar deshabilitar
+                Confirm disable
               </button>
               <button type="button" className="btn btn-secondary" onClick={() => setStep('status')}>
-                Cancelar
+                Cancel
               </button>
             </div>
           </>

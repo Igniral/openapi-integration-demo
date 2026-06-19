@@ -1,76 +1,56 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
- * passwordApi.ts — Recuperación de contraseña (flujo forgot/reset)
+ * passwordApi.ts — Password recovery (forgot/reset flow)
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * TUTORIAL: Recuperación de contraseña con Igniral
+ * Endpoints per igniralconsumeapi-openapi.yaml:
+ *   POST /api/user/request-password-reset  → sends reset code to email
+ *   POST /api/user/reset-password          → set new password with oobCode
  *
- * NOTA IMPORTANTE: Los endpoints exactos pueden variar según tu configuración
- * Igniral. Este demo usa rutas esperadas:
- *   POST /api/oauth/forgot-password  → envía email de recuperación
- *   POST /api/oauth/reset-password   → establece nueva contraseña con token
- *
- * Si recibes 404, confirma el contrato en el dashboard o documentación Igniral
- * y ajusta las rutas aquí.
- *
- * Flujo típico:
- *   1. Usuario ingresa email en /forgot-password
- *   2. Igniral envía email con link → /reset-password?token=xxx
- *   3. Usuario define nueva contraseña
+ * Typical flow:
+ *   1. User enters email on /forgot-password
+ *   2. Igniral sends email with link → /reset-password?oobCode=xxx
+ *   3. User sets a new password
  */
 
-/** Prefijo local proxy hacia auth.igniral.io */
 const AUTH_BASE = '/api/auth/api';
 
 /**
- * Solicita envío de email/link de recuperación de contraseña.
+ * Initiates password reset — sends a reset code to the user's email.
  *
- * Igniral (esperado): POST /api/oauth/forgot-password
- * Body: { email, applicationId }
- *
- * Por seguridad, la UI siempre muestra mensaje genérico de éxito
- * (no revela si el email existe en el sistema).
- *
- * @param email - Email de la cuenta a recuperar
+ * Igniral: POST /api/user/request-password-reset
+ * Body: { email }
  */
 export const requestPasswordReset = async (email: string): Promise<void> => {
-  const response = await fetch(`${AUTH_BASE}/oauth/forgot-password`, {
+  const response = await fetch(`${AUTH_BASE}/user/request-password-reset`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, applicationId: import.meta.env.VITE_IGNIRAL_APPLICATION_ID }),
+    body: JSON.stringify({ email }),
   });
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
     throw new Error(
-      errorData?.message ||
-        'No se pudo enviar el enlace de recuperación. Verifica que el endpoint esté habilitado en Igniral.',
+      errorData?.message || 'Could not send password reset request. Please try again.',
     );
   }
 };
 
 /**
- * Establece una nueva contraseña usando el token del email de recuperación.
+ * Completes password reset using the code from the reset email.
  *
- * Igniral (esperado): POST /api/oauth/reset-password
- * Body: { token, newPassword, applicationId }
- *
- * @param token       - Token del query param ?token= o del email de Igniral
- * @param newPassword - Nueva contraseña (validar requisitos en tu UI)
+ * Igniral: POST /api/user/reset-password
+ * Body: { oobCode, newPassword }
  */
-export const resetPassword = async (token: string, newPassword: string): Promise<void> => {
-  const response = await fetch(`${AUTH_BASE}/oauth/reset-password`, {
+export const resetPassword = async (oobCode: string, newPassword: string): Promise<void> => {
+  const response = await fetch(`${AUTH_BASE}/user/reset-password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      token,
-      newPassword,
-      applicationId: import.meta.env.VITE_IGNIRAL_APPLICATION_ID,
-    }),
+    body: JSON.stringify({ oobCode, newPassword }),
   });
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);
-    throw new Error(errorData?.message || 'No se pudo restablecer la contraseña');
+    throw new Error(errorData?.message || 'Could not reset password');
   }
 };

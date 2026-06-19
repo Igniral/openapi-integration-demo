@@ -1,26 +1,17 @@
 /**
- * ═══════════════════════════════════════════════════════════════════════════
- * Layout.tsx — Shell de navegación para rutas autenticadas
- * ═══════════════════════════════════════════════════════════════════════════
- *
- * TUTORIAL: Layout con React Router Outlet
- *
- * Este componente envuelve todas las páginas privadas (/corpus, /settings).
- * `<Outlet />` renderiza la ruta hija activa según la URL.
- *
- * El logout aquí solo limpia localStorage — no llama a Igniral server-side.
- * Tras logout, navigate('/login') lleva al usuario de vuelta al formulario.
+ * Layout.tsx — Navigation shell for authenticated routes
  */
 import React from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BookOpen, LogOut, Settings, Zap } from 'lucide-react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { BookOpen, FileUp, LogOut, Settings, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import ReadOnlyBanner from './ReadOnlyBanner';
 
 const Layout: React.FC = () => {
   const { logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  /** Cierra sesión local y redirige al login */
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -29,33 +20,44 @@ const Layout: React.FC = () => {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="sidebar-brand">Igniral Demo</div>
+        <div className="sidebar-brand">
+          <span className="sidebar-brand-icon">
+            <Sparkles size={16} color="white" />
+          </span>
+          Igniral
+        </div>
 
-        <NavLink to="/corpus" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+        <div className="sidebar-section">Menu</div>
+
+        <NavLink to="/demo" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
           <BookOpen size={18} />
-          Corpus
+          Demo records
+        </NavLink>
+
+        <NavLink to="/files" className={() => `nav-link${location.pathname.startsWith('/files') ? ' active' : ''}`}>
+          <FileUp size={18} />
+          Files
         </NavLink>
 
         <NavLink to="/settings" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
           <Settings size={18} />
-          Configuración
+          Settings
         </NavLink>
 
-        <div style={{ flex: 1 }} />
-
-        <button type="button" className="nav-link" onClick={handleLogout}>
-          <LogOut size={18} />
-          Cerrar sesión
-        </button>
-
-        <div className="text-muted" style={{ fontSize: '0.75rem', padding: '0.5rem 0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-          <Zap size={12} />
-          storyhub-v2 API
+        <div className="sidebar-footer">
+          <button type="button" className="nav-link" onClick={handleLogout}>
+            <LogOut size={18} />
+            Sign out
+          </button>
+          <div className="sidebar-api-tag">
+            <Sparkles size={11} />
+            IgniralConsumeAPI
+          </div>
         </div>
       </aside>
 
-      {/* Aquí se renderiza CorpusList, CorpusDetail, Settings, etc. */}
       <main className="main-content">
+        <ReadOnlyBanner />
         <Outlet />
       </main>
     </div>

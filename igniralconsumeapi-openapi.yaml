@@ -1,0 +1,753 @@
+openapi: 3.1.0
+info:
+  title: IgniralConsumeAPI API
+  description: A simple API to demonstrate a single endpoint with a string value.
+  contact:
+    name: Igniral Platform
+    url: https://igniral.io
+  version: v1
+servers:
+- url: https://igniralconsumeapi-b69a268a.igniral.io
+  description: Production API Server
+- url: /api/proxy/f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1
+  description: Dashboard Gateway (Secure - Requires Dashboard Login)
+paths:
+  /api/demo:
+    get:
+      tags:
+      - demo
+      summary: List all demo
+      description: This endpoint provides a simple demonstration value. Use it to
+        verify API connectivity or as a basic test case. It returns a single string
+        value that can be customized.
+      operationId: listDemo
+      parameters:
+      - name: query
+        in: query
+        description: "RSQL query for filtering (e.g., status==active;price>100)"
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Demo"
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - demo
+      summary: POST demo
+      description: This endpoint provides a simple demonstration value. Use it to
+        verify API connectivity or as a basic test case. It returns a single string
+        value that can be customized.
+      operationId: postDemo
+      requestBody:
+        description: description
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Demo"
+        required: true
+      responses:
+        "201":
+          description: Created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Demo"
+        "400":
+          description: Bad request
+        "401":
+          description: Unauthorized
+        "500":
+          description: Internal server error
+      security:
+      - bearerAuth: []
+  /api/demo/{id}:
+    get:
+      tags:
+      - demo
+      summary: Get demo by ID
+      description: This endpoint provides a simple demonstration value. Use it to
+        verify API connectivity or as a basic test case. It returns a single string
+        value that can be customized.
+      operationId: getDemoById
+      parameters:
+      - name: id
+        in: path
+        description: Resource ID
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Demo"
+        "404":
+          description: Not found
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - demo
+      summary: PUT demo
+      description: This endpoint provides a simple demonstration value. Use it to
+        verify API connectivity or as a basic test case. It returns a single string
+        value that can be customized.
+      operationId: putDemo
+      parameters:
+      - name: id
+        in: path
+        description: Resource ID
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        description: description
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Demo"
+        required: true
+      responses:
+        "200":
+          description: Updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Demo"
+        "400":
+          description: Bad request
+        "401":
+          description: Unauthorized
+        "500":
+          description: Internal server error
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - demo
+      summary: Delete demo
+      description: This endpoint provides a simple demonstration value. Use it to
+        verify API connectivity or as a basic test case. It returns a single string
+        value that can be customized.
+      operationId: deleteDemo
+      parameters:
+      - name: id
+        in: path
+        description: Resource ID
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Successfully deleted
+        "404":
+          description: Not found
+      security:
+      - bearerAuth: []
+  /api/files:
+    get:
+      tags:
+      - files
+      summary: List all files
+      description: Endpoint for files
+      operationId: listFiles
+      parameters:
+      - name: query
+        in: query
+        description: "RSQL query for filtering (e.g., status==active;price>100)"
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Files"
+      security:
+      - bearerAuth: []
+    post:
+      tags:
+      - files
+      summary: POST files
+      description: Endpoint for files
+      operationId: postFiles
+      requestBody:
+        description: File upload
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  description: File to upload
+                  format: binary
+        required: true
+      responses:
+        "201":
+          description: Created successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Files"
+        "400":
+          description: Bad request
+        "401":
+          description: Unauthorized
+        "500":
+          description: Internal server error
+      security:
+      - bearerAuth: []
+  /api/files/{id}:
+    get:
+      tags:
+      - files
+      summary: Get files by ID
+      description: Endpoint for files
+      operationId: getFilesById
+      parameters:
+      - name: id
+        in: path
+        description: Resource ID
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Files"
+        "404":
+          description: Not found
+      security:
+      - bearerAuth: []
+    put:
+      tags:
+      - files
+      summary: PUT files
+      description: Endpoint for files
+      operationId: putFiles
+      parameters:
+      - name: id
+        in: path
+        description: Resource ID
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        description: File upload
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  description: File to upload
+                  format: binary
+        required: true
+      responses:
+        "200":
+          description: Updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Files"
+        "400":
+          description: Bad request
+        "401":
+          description: Unauthorized
+        "500":
+          description: Internal server error
+      security:
+      - bearerAuth: []
+    delete:
+      tags:
+      - files
+      summary: Delete files
+      description: Endpoint for files
+      operationId: deleteFiles
+      parameters:
+      - name: id
+        in: path
+        description: Resource ID
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Successfully deleted
+        "404":
+          description: Not found
+      security:
+      - bearerAuth: []
+  /api/oauth/login:
+    post:
+      tags:
+      - Authentication
+      summary: User Authentication
+      description: |-
+        Authenticate a user with email and password credentials. Returns an access token that should be used in the Authorization header for subsequent API requests.
+
+        **URL:** https://auth.igniral.io/api/oauth/login
+      operationId: loginUser
+      requestBody:
+        description: User credentials
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "400":
+          description: Bad request - Invalid email format or missing fields
+        "401":
+          description: Unauthorized - Invalid email or password
+        "429":
+          description: Too many requests - Rate limit exceeded
+        "500":
+          description: Internal server error
+      security: []
+      servers:
+      - url: https://auth.igniral.io
+        description: Production Server
+  /api/user/request-password-reset:
+    post:
+      tags:
+      - Password Reset
+      summary: Request Password Reset
+      description: |-
+        Initiates the password reset process. Sends a password reset code to the user's email address.
+
+        **URL:** https://auth.igniral.io/api/user/request-password-reset
+      operationId: requestPasswordReset
+      requestBody:
+        description: Email address for password reset
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetInitRequest"
+        required: true
+      responses:
+        "200":
+          description: Password reset code generated successfully
+          content:
+            application/json:
+              schema:
+                type: string
+                description: Password reset code (oobCode)
+        "400":
+          description: Bad request - Invalid email format
+        "404":
+          description: User with this email not found
+        "500":
+          description: Internal server error
+      security: []
+      servers:
+      - url: https://auth.igniral.io
+        description: Production Server
+  /api/user/reset-password:
+    post:
+      tags:
+      - Password Reset
+      summary: Complete Password Reset
+      description: |-
+        Completes the password reset process using the code received via email.
+
+        **URL:** https://auth.igniral.io/api/user/reset-password
+      operationId: resetPassword
+      requestBody:
+        description: Password reset code and new password
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetCompleteRequest"
+        required: true
+      responses:
+        "200":
+          description: Password reset successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PasswordResetResponse"
+        "400":
+          description: "Bad request - Invalid or expired code, or password does not\
+            \ meet requirements"
+        "500":
+          description: Internal server error
+      security: []
+      servers:
+      - url: https://auth.igniral.io
+        description: Production Server
+  /api/user/2fa/status:
+    get:
+      tags:
+      - Two-Factor Authentication
+      summary: Get 2FA Status
+      description: |-
+        Check whether 2FA is enabled for the authenticated user.
+
+        **URL:** https://auth.igniral.io/api/user/2fa/status
+      operationId: get2faStatus
+      responses:
+        "200":
+          description: 2FA status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwoFactorStatusResponse"
+        "401":
+          description: Unauthorized
+      security:
+      - bearerAuth: []
+      servers:
+      - url: https://auth.igniral.io
+        description: Production Server
+  /api/user/2fa/setup:
+    post:
+      tags:
+      - Two-Factor Authentication
+      summary: Setup 2FA
+      description: |-
+        Generate a new TOTP secret and QR code. The user must scan the QR code with an authenticator app, then confirm with /enable.
+
+        **URL:** https://auth.igniral.io/api/user/2fa/setup
+      operationId: setup2fa
+      responses:
+        "200":
+          description: Setup successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TwoFactorSetupResponse"
+        "400":
+          description: 2FA already enabled or not available
+        "401":
+          description: Unauthorized
+      security:
+      - bearerAuth: []
+      servers:
+      - url: https://auth.igniral.io
+        description: Production Server
+  /api/user/2fa/enable:
+    post:
+      tags:
+      - Two-Factor Authentication
+      summary: Enable 2FA
+      description: |-
+        Confirm 2FA activation by providing a valid TOTP code from the authenticator app. Must be called after /setup.
+
+        **URL:** https://auth.igniral.io/api/user/2fa/enable
+      operationId: enable2fa
+      requestBody:
+        description: TOTP code
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCodeRequest"
+        required: true
+      responses:
+        "200":
+          description: 2FA enabled successfully
+        "400":
+          description: Invalid code or 2FA not set up
+        "401":
+          description: Unauthorized
+      security:
+      - bearerAuth: []
+      servers:
+      - url: https://auth.igniral.io
+        description: Production Server
+  /api/user/2fa/disable:
+    post:
+      tags:
+      - Two-Factor Authentication
+      summary: Disable 2FA
+      description: |-
+        Disable 2FA for the authenticated user. Requires a valid TOTP code for security.
+
+        **URL:** https://auth.igniral.io/api/user/2fa/disable
+      operationId: disable2fa
+      requestBody:
+        description: TOTP code
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorCodeRequest"
+        required: true
+      responses:
+        "200":
+          description: 2FA disabled successfully
+        "400":
+          description: Invalid code or 2FA not enabled
+        "401":
+          description: Unauthorized
+      security:
+      - bearerAuth: []
+      servers:
+      - url: https://auth.igniral.io
+        description: Production Server
+  /api/oauth/verify-2fa:
+    post:
+      tags:
+      - Two-Factor Authentication
+      summary: Verify 2FA Challenge
+      description: |-
+        Complete login by verifying a 2FA challenge. When /api/oauth/login returns a challengeId, submit it here with the TOTP code to receive the access tokens.
+
+        **URL:** https://auth.igniral.io/api/oauth/verify-2fa
+      operationId: verifyTwoFactor
+      requestBody:
+        description: Challenge ID and TOTP code
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TwoFactorVerifyRequest"
+        required: true
+      responses:
+        "200":
+          description: 2FA verified — tokens returned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: "Invalid or expired challenge, or invalid TOTP code"
+        "404":
+          description: User not found
+        "500":
+          description: Internal server error
+      security: []
+      servers:
+      - url: https://auth.igniral.io
+        description: Production Server
+components:
+  schemas:
+    TwoFactorCodeRequest:
+      title: TwoFactorCodeRequest
+      required:
+      - code
+      type: object
+      properties:
+        code:
+          type: string
+          description: 6-digit TOTP code from the authenticator app
+          example: "123456"
+      description: Request body containing a 6-digit TOTP code
+    TwoFactorChallengeResponse:
+      title: TwoFactorChallengeResponse
+      type: object
+      properties:
+        twoFactorRequired:
+          type: boolean
+          description: Always true when 2FA challenge is issued
+        challengeId:
+          type: string
+          description: Single-use challenge identifier (valid for 5 minutes)
+          format: uuid
+        message:
+          type: string
+          description: Human-readable message
+      description: Response returned when 2FA verification is required during login
+    Demo:
+      title: Demo
+      required:
+      - id
+      - value
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        value:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    LoginResponse:
+      title: LoginResponse
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: JWT access token for API authorization
+        tokenType:
+          type: string
+          description: Token type (typically 'Bearer')
+          example: Bearer
+        expiresIn:
+          type: integer
+          description: Token expiration time in seconds
+          format: int32
+        refreshToken:
+          type: string
+          description: Refresh token for obtaining new access tokens
+      description: Authentication response containing access token and user information
+    PasswordResetResponse:
+      title: PasswordResetResponse
+      type: object
+      properties:
+        message:
+          type: string
+          description: Success or status message
+      description: Response from password reset operations.
+    TwoFactorSetupResponse:
+      title: TwoFactorSetupResponse
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: Whether setup was successful
+        secret:
+          type: string
+          description: Base32-encoded TOTP secret for manual entry
+          example: JBSWY3DPEHPK3PXP
+        otpauthUri:
+          type: string
+          description: otpauth:// URI for authenticator apps
+        qrCode:
+          type: string
+          description: Base64-encoded PNG QR code as a data URI
+        message:
+          type: string
+          description: Instruction message
+      description: 2FA setup data containing QR code and secret
+    PasswordResetCompleteRequest:
+      title: PasswordResetCompleteRequest
+      required:
+      - oobCode
+      - newPassword
+      type: object
+      properties:
+        oobCode:
+          type: string
+          description: Password reset code received from the request-password-reset
+            endpoint
+          example: abc123xyz
+        newPassword:
+          type: string
+          description: New password to set. Must meet password complexity requirements.
+          example: NewSecurePassword123!
+      description: Request to complete password reset with the code received via email.
+    LoginRequest:
+      title: LoginRequest
+      required:
+      - email
+      - password
+      type: object
+      properties:
+        email:
+          type: string
+          description: User email address
+          format: email
+          example: your_email@example.com
+        password:
+          type: string
+          description: User password
+          example: your_secure_password
+      description: Authentication request with email and password
+    PasswordResetInitRequest:
+      title: PasswordResetInitRequest
+      required:
+      - email
+      type: object
+      properties:
+        email:
+          type: string
+          description: User's email address
+          format: email
+          example: user@example.com
+      description: Request to initiate password reset. An email with reset code will
+        be sent.
+    TwoFactorVerifyRequest:
+      title: TwoFactorVerifyRequest
+      required:
+      - challengeId
+      - totpCode
+      type: object
+      properties:
+        challengeId:
+          type: string
+          description: Challenge ID received from the login response
+          format: uuid
+        totpCode:
+          type: string
+          description: 6-digit TOTP code from the authenticator app
+          example: "123456"
+      description: Request to verify a 2FA challenge during login
+    Files:
+      title: Files
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        size:
+          type: integer
+          format: int32
+        filename:
+          type: string
+        contentType:
+          type: string
+    TwoFactorStatusResponse:
+      title: TwoFactorStatusResponse
+      type: object
+      properties:
+        totpEnabled:
+          type: boolean
+          description: Whether TOTP 2FA is currently enabled
+        authenticationMethod:
+          type: string
+          description: Authentication method (PASSWORD or GOOGLE)
+          example: PASSWORD
+        canEnable2fa:
+          type: boolean
+          description: Whether 2FA can be enabled (only for PASSWORD users)
+      description: Current 2FA status for the authenticated user
+  securitySchemes:
+    bearerAuth:
+      type: http
+      description: "JWT Bearer Token authentication for external API clients. First,\
+        \ call the /api/oauth/login endpoint with your credentials to obtain an access\
+        \ token. Then use the token in the Authorization header: 'Bearer {accessToken}'"
+      scheme: bearer
+      bearerFormat: JWT
+    sessionAuth:
+      type: apiKey
+      description: "Dashboard session cookie (internal use only). This authentication\
+        \ method is used automatically when accessing APIs through the Dashboard's\
+        \ Swagger UI. For external clients (Postman, etc.), use 'bearerAuth' instead."
+      name: DASHBOARD_SESSION
+      in: cookie

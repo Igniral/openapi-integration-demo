@@ -1,51 +1,46 @@
 /**
  * ═══════════════════════════════════════════════════════════════════════════
- * App.tsx — Enrutamiento y protección de rutas
+ * App.tsx — Routing and route protection
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * TUTORIAL: Estructura de rutas recomendada para apps Igniral
- *
- * RUTAS PÚBLICAS (sin token):
+ * PUBLIC ROUTES (no token):
  *   /login              → email/password + Google
- *   /auth/callback      → retorno OAuth (Google redirige aquí con ?token=)
- *   /forgot-password    → solicitar reset
- *   /reset-password     → nueva contraseña con ?token=
+ *   /auth/callback      → OAuth return (?token=)
+ *   /forgot-password    → request reset
+ *   /reset-password     → new password with ?oobCode=
  *
- * RUTAS PROTEGIDAS (requieren JWT en localStorage):
- *   /corpus             → listado CRUD demo
- *   /corpus/new         → crear
- *   /corpus/:id         → ver/editar
+ * PROTECTED ROUTES (require JWT in localStorage):
+ *   /demo               → CRUD list
+ *   /demo/new           → create
+ *   /demo/:id           → view/edit
+ *   /files              → file list
+ *   /files/upload       → upload file
  *   /settings           → 2FA
- *
- * Lazy loading: cada página se carga bajo demanda (code splitting).
  */
 import React, { Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ReadOnlyProvider } from './context/ReadOnlyContext';
 import Layout from './components/Layout';
 
 const Login = React.lazy(() => import('./pages/Login'));
 const AuthCallback = React.lazy(() => import('./pages/AuthCallback'));
 const ForgotPassword = React.lazy(() => import('./pages/ForgotPassword'));
 const ResetPassword = React.lazy(() => import('./pages/ResetPassword'));
-const CorpusList = React.lazy(() => import('./pages/CorpusList'));
-const CorpusNew = React.lazy(() => import('./pages/CorpusNew'));
-const CorpusDetail = React.lazy(() => import('./pages/CorpusDetail'));
+const DemoList = React.lazy(() => import('./pages/DemoList'));
+const DemoNew = React.lazy(() => import('./pages/DemoNew'));
+const DemoDetail = React.lazy(() => import('./pages/DemoDetail'));
+const FilesList = React.lazy(() => import('./pages/FilesList'));
+const FilesUpload = React.lazy(() => import('./pages/FilesUpload'));
+const FilesDetail = React.lazy(() => import('./pages/FilesDetail'));
 const Settings = React.lazy(() => import('./pages/Settings'));
 
-/** Fallback mientras carga un chunk lazy de React Router */
 const PageLoader = () => (
   <div className="login-wrapper">
-    <p className="text-muted">Cargando...</p>
+    <p className="text-muted">Loading...</p>
   </div>
 );
 
-/**
- * Wrapper que bloquea acceso a rutas privadas si no hay sesión Igniral.
- *
- * Caso especial OAuth: a veces Igniral redirige a `/` con ?token= en lugar de
- * `/auth/callback`. Este guard reenvía automáticamente al handler correcto.
- */
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated } = useAuth();
   const searchParams = new URLSearchParams(window.location.search);
@@ -61,19 +56,17 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
-/** Componente raíz: provee auth + router + definición de todas las rutas */
 const App: React.FC = () => (
   <AuthProvider>
-    <BrowserRouter>
+    <ReadOnlyProvider>
+      <BrowserRouter>
       <Suspense fallback={<PageLoader />}>
         <Routes>
-          {/* ── Rutas públicas de autenticación ── */}
           <Route path="/login" element={<Login />} />
           <Route path="/auth/callback" element={<AuthCallback />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password" element={<ResetPassword />} />
 
-          {/* ── Shell autenticado con sidebar (Layout) ── */}
           <Route
             path="/"
             element={
@@ -82,17 +75,21 @@ const App: React.FC = () => (
               </ProtectedRoute>
             }
           >
-            <Route index element={<Navigate to="/corpus" replace />} />
-            <Route path="corpus" element={<CorpusList />} />
-            <Route path="corpus/new" element={<CorpusNew />} />
-            <Route path="corpus/:id" element={<CorpusDetail />} />
+            <Route index element={<Navigate to="/demo" replace />} />
+            <Route path="demo" element={<DemoList />} />
+            <Route path="demo/new" element={<DemoNew />} />
+            <Route path="demo/:id" element={<DemoDetail />} />
+            <Route path="files" element={<FilesList />} />
+            <Route path="files/upload" element={<FilesUpload />} />
+            <Route path="files/:id" element={<FilesDetail />} />
             <Route path="settings" element={<Settings />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
-    </BrowserRouter>
+      </BrowserRouter>
+    </ReadOnlyProvider>
   </AuthProvider>
 );
 

@@ -1,22 +1,23 @@
-# Plan de implementación — completado
+# Implementation plan — completed
 
-Aplicación demo en `/home/hac/Documents/GitHub/igniral-consume-api-demo`.
+Demo application at `/home/hac/Documents/GitHub/igniral-consume-api-demo`.
 
-## Estado de fases
+Aligned with [igniralconsumeapi-openapi.yaml](./igniralconsumeapi-openapi.yaml).
 
-| Fase | Descripción | Estado |
+## Phase status
+
+| Phase | Description | Status |
 |------|-------------|--------|
-| 0 | Bootstrap Vite + proxy + env | ✅ |
-| 1 | Auth core (login, sesión, rutas) | ✅ |
-| 2 | Google OAuth + callback | ✅ |
-| 3 | CRUD `/corpus` completo | ✅ |
-| 4 | 2FA (login challenge + Settings) | ✅ |
-| 5 | Recuperación contraseña (UI + API) | ✅ * |
-| 6 | Docs + nginx + build | ✅ |
+| 0 | Bootstrap Vite + proxy + env | Done |
+| 1 | Auth core (login, session, routes) | Done |
+| 2 | Google OAuth + callback | Done |
+| 3 | CRUD `/api/demo` complete | Done |
+| 4 | File upload `/api/files` | Done |
+| 5 | 2FA (login challenge + Settings) | Done |
+| 6 | Password recovery (UI + API) | Done |
+| 7 | Docs + nginx + build | Done |
 
-\* Fase 5: endpoints `forgot-password` / `reset-password` pueden requerir confirmación con Igniral; la UI está lista.
-
-## Endpoints consumidos
+## Consumed endpoints
 
 ### Auth (`auth.igniral.io`)
 
@@ -25,10 +26,12 @@ Aplicación demo en `/home/hac/Documents/GitHub/igniral-consume-api-demo`.
 - `POST /api/oauth/verify-2fa`
 - `GET /api/user/2fa/status`
 - `POST /api/user/2fa/setup|enable|disable`
-- `POST /api/oauth/forgot-password` (pendiente contrato Igniral)
-- `POST /api/oauth/reset-password` (pendiente contrato Igniral)
+- `POST /api/user/request-password-reset`
+- `POST /api/user/reset-password`
 
-### App API (`storyhub-v2.igniral.io`)
+### App API (`igniralconsumeapi-b69a268a.igniral.io`)
 
-- `GET/POST /api/corpus`
-- `GET/PUT/DELETE /api/corpus/:id`
+- `GET/POST /api/demo`
+- `GET/PUT/DELETE /api/demo/:id`
+- `GET/POST /api/files` (multipart upload)
+- `GET/PUT/DELETE /api/files/:id`
