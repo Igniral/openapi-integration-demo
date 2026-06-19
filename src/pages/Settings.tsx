@@ -157,9 +157,11 @@ const Settings: React.FC = () => {
 
         {step === 'status' && status && (
           <>
-            {status.canEnable2fa === false && !status.totpEnabled ? (
+            {!status.totpEnabled && !status.canEnable2fa ? (
               <div className="alert alert-warning">
-                2FA is only available for email/password accounts (not OAuth).
+                {status.authenticationMethod === 'GOOGLE'
+                  ? '2FA is only available for email/password accounts (not Google sign-in).'
+                  : '2FA cannot be enabled for this account.'}
               </div>
             ) : status.totpEnabled ? (
               <>
@@ -172,7 +174,12 @@ const Settings: React.FC = () => {
                 </button>
               </>
             ) : (
-              <button type="button" className="btn btn-primary" onClick={() => void handleSetup()} disabled={actionLoading}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => void handleSetup()}
+                disabled={actionLoading || !status.canEnable2fa}
+              >
                 {actionLoading ? <Loader2 size={16} className="spin" /> : <ShieldCheck size={16} />}
                 Set up 2FA
               </button>
@@ -183,13 +190,21 @@ const Settings: React.FC = () => {
         {step === 'setup' && setupData && (
           <>
             <p className="text-muted" style={{ marginBottom: '1rem' }}>{setupData.message}</p>
-            {setupData.qrCode && (
+            {setupData.qrCode ? (
               <img
-                src={setupData.qrCode.startsWith('data:') ? setupData.qrCode : `data:image/png;base64,${setupData.qrCode}`}
+                src={
+                  setupData.qrCode.startsWith('data:') || setupData.qrCode.startsWith('http')
+                    ? setupData.qrCode
+                    : `data:image/png;base64,${setupData.qrCode}`
+                }
                 alt="2FA QR code"
                 style={{ maxWidth: '200px', margin: '0 auto 1rem', display: 'block', borderRadius: '8px' }}
               />
-            )}
+            ) : setupData.otpauthUri ? (
+              <p className="text-muted" style={{ fontSize: '0.85rem', wordBreak: 'break-all', marginBottom: '1rem' }}>
+                Add manually in your app: <code>{setupData.otpauthUri}</code>
+              </p>
+            ) : null}
             <p style={{ fontSize: '0.8rem', wordBreak: 'break-all', marginBottom: '1rem' }}>
               Secret: <code>{setupData.secret}</code>
             </p>

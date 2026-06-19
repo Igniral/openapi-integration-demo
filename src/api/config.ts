@@ -35,12 +35,22 @@ const AUTH_LOGIN_URL = '/api/auth/api/oauth/login';
 export const AUTH_BASE_URL =
   import.meta.env.VITE_IGNIRAL_AUTH_URL || 'https://auth.igniral.io';
 
+/** Igniral application UUID — required for login and 2FA (see OpenAPI gateway path). */
+export const APPLICATION_ID = import.meta.env.VITE_IGNIRAL_APPLICATION_ID || '';
+
+export function getApplicationId(): string {
+  return APPLICATION_ID;
+}
+
 /** Full URL to start Google social login. */
 export const GOOGLE_AUTHORIZE_URL = `${AUTH_BASE_URL}/api/oauth/google/authorize`;
 
 /** Builds the Google OAuth redirect URL for the given callback origin path. */
 export function buildGoogleAuthorizeUrl(redirectUri: string): string {
   const params = new URLSearchParams({ redirectUri });
+  if (APPLICATION_ID) {
+    params.set('applicationId', APPLICATION_ID);
+  }
   return `${GOOGLE_AUTHORIZE_URL}?${params.toString()}`;
 }
 
@@ -152,10 +162,15 @@ export interface LoginResponse {
  * Call verify2faChallenge() in twoFactorApi.ts with the TOTP code.
  */
 export const loginApi = async (email: string, password: string): Promise<LoginResponse> => {
+  const body: Record<string, string> = { email, password };
+  if (APPLICATION_ID) {
+    body.applicationId = APPLICATION_ID;
+  }
+
   const response = await fetch(AUTH_LOGIN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify(body),
   });
 
   const data = (await response.json().catch(() => null)) as LoginResponse | null;

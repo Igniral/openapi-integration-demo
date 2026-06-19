@@ -13,6 +13,8 @@ interface ImportMetaEnv {
   readonly VITE_IGNIRAL_APP_URL: string;
   /** Vite dev server port */
   readonly VITE_DEV_PORT: string;
+  /** Igniral application UUID (login, OAuth, 2FA) */
+  readonly VITE_IGNIRAL_APPLICATION_ID: string;
 }
 
 interface ImportMeta {
