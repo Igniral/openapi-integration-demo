@@ -34,7 +34,7 @@ export interface PreviewSource {
 
 const storageUrlCache = new Map<string, string>();
 const resolveInflight = new Map<string, Promise<string | null>>();
-const fileContentInflight = new Map<string, Promise<{ blobUrl: string; contentType: string } | null>>();
+const fileContentInflight = new Map<string, Promise<{ blob: Blob; contentType: string } | null>>();
 
 function cacheStorageUrl(id: string, url: string): void {
   storageUrlCache.set(id, url);
@@ -229,17 +229,17 @@ export async function resolveStorageUrl(item: FileItem): Promise<string | null> 
 
 /**
  * Fetches file bytes via dev server middleware (preview fallback + download).
- * In-flight requests for the same id are deduplicated.
+ * In-flight requests for the same id are deduplicated; callers create their own blob URLs.
  */
 async function fetchFileContentBlob(
   item: FileItem,
-): Promise<{ blobUrl: string; contentType: string } | null> {
+): Promise<{ blob: Blob; contentType: string } | null> {
   if (!item.id || !import.meta.env.DEV) return null;
 
   const inflight = fileContentInflight.get(item.id);
   if (inflight) return inflight;
 
-  const promise = (async (): Promise<{ blobUrl: string; contentType: string } | null> => {
+  const promise = (async (): Promise<{ blob: Blob; contentType: string } | null> => {
     try {
       const response = await fetch(`${FILE_CONTENT_BASE}/${item.id}`, {
         headers: getAuthHeaders(),
@@ -255,7 +255,7 @@ async function fetchFileContentBlob(
       const typedBlob = blob.type ? blob : new Blob([blob], { type: resolvedType });
 
       return {
-        blobUrl: URL.createObjectURL(typedBlob),
+        blob: typedBlob,
         contentType: resolvedType,
       };
     } catch {
@@ -269,6 +269,10 @@ async function fetchFileContentBlob(
   } finally {
     fileContentInflight.delete(item.id);
   }
+}
+
+function blobToObjectUrl(blob: Blob): string {
+  return URL.createObjectURL(blob);
 }
 
 /**
@@ -300,7 +304,7 @@ export async function getPreviewSource(item: FileItem): Promise<PreviewSource | 
   const blobResult = await fetchFileContentBlob(item);
   if (blobResult) {
     return {
-      src: blobResult.blobUrl,
+      src: blobToObjectUrl(blobResult.blob),
       contentType: blobResult.contentType,
       isBlob: true,
     };
@@ -322,7 +326,7 @@ export async function fetchPreviewBlobFallback(item: FileItem): Promise<PreviewS
   const blobResult = await fetchFileContentBlob(item);
   if (!blobResult) return null;
   return {
-    src: blobResult.blobUrl,
+    src: blobToObjectUrl(blobResult.blob),
     contentType: blobResult.contentType,
     isBlob: true,
   };
@@ -397,8 +401,9 @@ export const filesService = {
 
     const blobResult = await fetchFileContentBlob(item);
     if (blobResult) {
-      window.open(blobResult.blobUrl, '_blank', 'noopener,noreferrer');
-      setTimeout(() => revokeBlobUrl(blobResult.blobUrl), 60_000);
+      const blobUrl = blobToObjectUrl(blobResult.blob);
+      window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      setTimeout(() => revokeBlobUrl(blobUrl), 60_000);
       return;
     }
 
@@ -416,8 +421,9 @@ export const filesService = {
 
     const blobResult = await fetchFileContentBlob(item);
     if (blobResult) {
-      triggerBrowserDownload(blobResult.blobUrl, filename);
-      setTimeout(() => revokeBlobUrl(blobResult.blobUrl), 1000);
+      const blobUrl = blobToObjectUrl(blobResult.blob);
+      triggerBrowserDownload(blobUrl, filename);
+      setTimeout(() => revokeBlobUrl(blobUrl), 1000);
       return;
     }
 

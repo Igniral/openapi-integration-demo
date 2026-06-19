@@ -27,12 +27,16 @@ const FilePreview: React.FC<FilePreviewProps> = ({
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const blobFallbackTried = useRef(false);
+  const ownedBlobUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     blobFallbackTried.current = false;
+    revokeBlobUrl(ownedBlobUrlRef.current);
+    ownedBlobUrlRef.current = null;
     setLoading(true);
     setFailed(false);
+    setSrc(null);
 
     void getPreviewSource(item).then((result) => {
       if (cancelled) {
@@ -40,6 +44,7 @@ const FilePreview: React.FC<FilePreviewProps> = ({
         return;
       }
       if (result) {
+        if (result.isBlob) ownedBlobUrlRef.current = result.src;
         setSrc(result.src);
         setContentType(result.contentType);
         setFailed(false);
@@ -51,10 +56,8 @@ const FilePreview: React.FC<FilePreviewProps> = ({
 
     return () => {
       cancelled = true;
-      setSrc((prev) => {
-        revokeBlobUrl(prev);
-        return null;
-      });
+      revokeBlobUrl(ownedBlobUrlRef.current);
+      ownedBlobUrlRef.current = null;
     };
   }, [item.id, item.url, item.filename]);
 
@@ -67,10 +70,9 @@ const FilePreview: React.FC<FilePreviewProps> = ({
     setLoading(true);
 
     void fetchPreviewBlobFallback(item).then((result) => {
-      setSrc((prev) => {
-        revokeBlobUrl(prev);
-        return result?.src ?? null;
-      });
+      revokeBlobUrl(ownedBlobUrlRef.current);
+      ownedBlobUrlRef.current = result?.isBlob ? result.src : null;
+      setSrc(result?.src ?? null);
       if (result) {
         setContentType(result.contentType);
         setFailed(false);
