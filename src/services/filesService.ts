@@ -1,18 +1,19 @@
 /**
  * filesService.ts — File upload service for /api/files
  *
- * Igniral stores files in GCS. GET /api/files/{id}/file redirects (302) to a
- * presigned storage URL. The browser cannot read that redirect Location header
- * (opaqueredirect) nor fetch GCS with CORS. In dev, /api/file-content/{id}
- * follows the redirect server-side and streams bytes back to the client.
+ * Performance notes:
+ * - Previews use presigned GCS URLs directly in <img> (no proxy, no blob).
+ * - /api/file-content/{id} is only used for programmatic download (dev).
+ * - Storage URLs are cached per file id; in-flight requests are deduplicated.
  */
-import { APP_API_BASE, deleteApi, fetchApi, uploadFormApi } from '../api/config';
+import { deleteApi, fetchApi, uploadFormApi } from '../api/config';
 
 const APP_HOST =
   import.meta.env.VITE_IGNIRAL_APP_URL || 'https://igniralconsumeapi-b69a268a.igniral.io';
 
 /** Dev middleware — server-side fetch of Igniral file bytes (see vite.config.ts). */
 const FILE_CONTENT_BASE = '/api/file-content';
+const FILE_RESOLVE_BASE = '/api/file-resolve';
 
 export interface FileItem {
   id?: string;
@@ -22,6 +23,21 @@ export interface FileItem {
   contentType?: string;
   createdAt?: string;
   updatedAt?: string;
+}
+
+export interface PreviewSource {
+  src: string;
+  contentType: string;
+  /** When true, call revokeBlobUrl(src) on unmount. */
+  isBlob: boolean;
+}
+
+const storageUrlCache = new Map<string, string>();
+const resolveInflight = new Map<string, Promise<string | null>>();
+const fileContentInflight = new Map<string, Promise<{ blobUrl: string; contentType: string } | null>>();
+
+function cacheStorageUrl(id: string, url: string): void {
+  storageUrlCache.set(id, url);
 }
 
 function normalizeFileItem(raw: unknown): FileItem {
@@ -55,6 +71,17 @@ function findStorageUrl(value: unknown): string | null {
   return null;
 }
 
+/** Maps API response to FileItem and extracts presigned storage URLs when present. */
+function mapFileRecord(raw: unknown): FileItem {
+  const item = normalizeFileItem(raw);
+  const storageUrl = findStorageUrl(raw);
+  if (storageUrl) {
+    if (item.id) cacheStorageUrl(item.id, storageUrl);
+    return { ...item, url: storageUrl };
+  }
+  return item;
+}
+
 function toArray(response: unknown): FileItem[] {
   let list: unknown[] = [];
   if (Array.isArray(response)) list = response;
@@ -63,7 +90,7 @@ function toArray(response: unknown): FileItem[] {
     if (obj?.content && Array.isArray(obj.content)) list = obj.content;
     else if (obj?.data && Array.isArray(obj.data)) list = obj.data;
   }
-  return list.map(normalizeFileItem);
+  return list.map(mapFileRecord);
 }
 
 function toFormData(file: File): FormData {
@@ -105,24 +132,11 @@ export function isPublicStorageUrl(url: string): boolean {
   return false;
 }
 
-/** Rewrites Igniral app URLs to the local dev proxy path. */
-export function toProxiedAppUrl(url: string): string {
-  if (url.startsWith('/api/app/')) return url;
-
-  if (url.startsWith('data:') || url.startsWith('blob:')) return url;
-
-  try {
-    const parsed = new URL(url, window.location.origin);
-    const appOrigin = new URL(APP_HOST).origin;
-    if (parsed.origin === appOrigin || parsed.hostname.endsWith('.igniral.io')) {
-      return `/api/app${parsed.pathname}${parsed.search}`;
-    }
-    return url;
-  } catch {
-    if (url.startsWith('/api/')) return `/api/app${url.slice(4)}`;
-    if (url.startsWith('/')) return `${APP_API_BASE}${url}`;
-    return `${APP_API_BASE}/${url}`;
-  }
+/** GCS URLs signed for attachment often fail in <img>; use blob proxy instead. */
+function isInlineFriendlyStorageUrl(url: string): boolean {
+  if (!isPublicStorageUrl(url)) return false;
+  const lower = url.toLowerCase();
+  return !lower.includes('response-content-disposition=attachment');
 }
 
 function getAuthHeaders(accept = '*/*'): Record<string, string> {
@@ -151,61 +165,176 @@ function inferContentType(contentType: string, item: FileItem, blob: Blob): stri
   return inferContentTypeFromFilename(item.filename);
 }
 
-async function enrichFileItem(item: FileItem): Promise<FileItem> {
-  if (item.url && isPublicStorageUrl(item.url)) return item;
-  if (!item.id) return item;
+/** Dev-only: reads redirect Location from Igniral without downloading bytes. */
+async function resolveStorageUrlFromRedirect(id: string): Promise<string | null> {
+  if (!import.meta.env.DEV) return null;
 
   try {
-    const detailed = await filesService.getById(item.id);
-    return detailed ? { ...item, ...detailed } : item;
+    const response = await fetch(`${FILE_RESOLVE_BASE}/${id}`, {
+      headers: getAuthHeaders('application/json'),
+      credentials: 'omit',
+    });
+    if (!response.ok) return null;
+
+    const data = (await response.json()) as { url?: string };
+    if (data.url && isPublicStorageUrl(data.url)) {
+      cacheStorageUrl(id, data.url);
+      return data.url;
+    }
   } catch {
-    return item;
+    // ignore
+  }
+  return null;
+}
+
+/**
+ * Resolves the presigned GCS/S3 URL for a file (cached, deduplicated).
+ * Only calls GET /files/{id} when the URL is not already known.
+ */
+export async function resolveStorageUrl(item: FileItem): Promise<string | null> {
+  if (item.url && isPublicStorageUrl(item.url)) {
+    if (item.id) cacheStorageUrl(item.id, item.url);
+    return item.url;
+  }
+
+  if (!item.id) return null;
+
+  const cached = storageUrlCache.get(item.id);
+  if (cached) return cached;
+
+  const inflight = resolveInflight.get(item.id);
+  if (inflight) return inflight;
+
+  const promise = (async (): Promise<string | null> => {
+    try {
+      const data = await fetchApi(`/files/${item.id}`);
+      const mapped = mapFileRecord(data);
+      if (mapped.url && isPublicStorageUrl(mapped.url)) {
+        return mapped.url;
+      }
+    } catch {
+      // metadata unavailable
+    }
+
+    return resolveStorageUrlFromRedirect(item.id!);
+  })();
+
+  resolveInflight.set(item.id, promise);
+  try {
+    return await promise;
+  } finally {
+    resolveInflight.delete(item.id);
   }
 }
 
 /**
- * Fetches file bytes via dev server middleware (follows GCS redirect server-side).
- * Requires restart of `npm run dev` after vite.config.ts changes.
+ * Fetches file bytes via dev server middleware (preview fallback + download).
+ * In-flight requests for the same id are deduplicated.
  */
 async function fetchFileContentBlob(
   item: FileItem,
 ): Promise<{ blobUrl: string; contentType: string } | null> {
   if (!item.id || !import.meta.env.DEV) return null;
 
+  const inflight = fileContentInflight.get(item.id);
+  if (inflight) return inflight;
+
+  const promise = (async (): Promise<{ blobUrl: string; contentType: string } | null> => {
+    try {
+      const response = await fetch(`${FILE_CONTENT_BASE}/${item.id}`, {
+        headers: getAuthHeaders(),
+        credentials: 'omit',
+      });
+      if (!response.ok) return null;
+
+      const headerType = response.headers.get('content-type') ?? '';
+      const blob = await response.blob();
+      if (blob.size === 0) return null;
+
+      const resolvedType = inferContentType(headerType, item, blob);
+      const typedBlob = blob.type ? blob : new Blob([blob], { type: resolvedType });
+
+      return {
+        blobUrl: URL.createObjectURL(typedBlob),
+        contentType: resolvedType,
+      };
+    } catch {
+      return null;
+    }
+  })();
+
+  fileContentInflight.set(item.id, promise);
   try {
-    const response = await fetch(`${FILE_CONTENT_BASE}/${item.id}`, {
-      headers: getAuthHeaders(),
-      credentials: 'omit',
-    });
-    if (!response.ok) return null;
-
-    const headerType = response.headers.get('content-type') ?? '';
-    const blob = await response.blob();
-    if (blob.size === 0) return null;
-
-    const resolvedType = inferContentType(headerType, item, blob);
-    const typedBlob = blob.type ? blob : new Blob([blob], { type: resolvedType });
-
-    return {
-      blobUrl: URL.createObjectURL(typedBlob),
-      contentType: resolvedType,
-    };
-  } catch {
-    return null;
+    return await promise;
+  } finally {
+    fileContentInflight.delete(item.id);
   }
 }
 
 /**
- * Returns a presigned storage URL when present in metadata (for direct <img>/<a> use).
+ * Returns a preview source.
+ * Direct GCS URL when inline-friendly; otherwise blob via /api/file-content (dev).
  */
-export async function resolveStorageUrl(item: FileItem): Promise<string | null> {
-  const enriched = await enrichFileItem(item);
+export async function getPreviewSource(item: FileItem): Promise<PreviewSource | null> {
+  if (item.url?.startsWith('data:')) {
+    return {
+      src: item.url,
+      contentType:
+        item.contentType ??
+        item.url.split(';')[0].replace('data:', '') ??
+        'application/octet-stream',
+      isBlob: false,
+    };
+  }
 
-  if (enriched.url && isPublicStorageUrl(enriched.url)) {
-    return enriched.url;
+  const storageUrl = await resolveStorageUrl(item);
+
+  if (storageUrl && isInlineFriendlyStorageUrl(storageUrl)) {
+    return {
+      src: storageUrl,
+      contentType: item.contentType ?? inferContentTypeFromFilename(item.filename),
+      isBlob: false,
+    };
+  }
+
+  const blobResult = await fetchFileContentBlob(item);
+  if (blobResult) {
+    return {
+      src: blobResult.blobUrl,
+      contentType: blobResult.contentType,
+      isBlob: true,
+    };
+  }
+
+  if (storageUrl) {
+    return {
+      src: storageUrl,
+      contentType: item.contentType ?? inferContentTypeFromFilename(item.filename),
+      isBlob: false,
+    };
   }
 
   return null;
+}
+
+/** Fallback when a direct storage URL fails to render in <img>. */
+export async function fetchPreviewBlobFallback(item: FileItem): Promise<PreviewSource | null> {
+  const blobResult = await fetchFileContentBlob(item);
+  if (!blobResult) return null;
+  return {
+    src: blobResult.blobUrl,
+    contentType: blobResult.contentType,
+    isBlob: true,
+  };
+}
+
+/** @deprecated Use getPreviewSource — kept for compatibility. */
+export async function fetchFileBlobUrl(
+  item: FileItem,
+): Promise<{ blobUrl: string; contentType: string } | null> {
+  const source = await getPreviewSource(item);
+  if (!source) return null;
+  return { blobUrl: source.src, contentType: source.contentType };
 }
 
 function triggerBrowserDownload(href: string, filename: string): void {
@@ -216,37 +345,6 @@ function triggerBrowserDownload(href: string, filename: string): void {
   document.body.appendChild(link);
   link.click();
   link.remove();
-}
-
-/**
- * Returns a URL suitable for preview.
- * Prefers blob URL from dev file-content proxy; falls back to presigned GCS URL.
- */
-export async function fetchFileBlobUrl(
-  item: FileItem,
-): Promise<{ blobUrl: string; contentType: string } | null> {
-  if (item.url?.startsWith('data:')) {
-    return {
-      blobUrl: item.url,
-      contentType:
-        item.contentType ??
-        item.url.split(';')[0].replace('data:', '') ??
-        'application/octet-stream',
-    };
-  }
-
-  const enriched = await enrichFileItem(item);
-
-  const fromServer = await fetchFileContentBlob(enriched);
-  if (fromServer) return fromServer;
-
-  const storageUrl = await resolveStorageUrl(enriched);
-  if (!storageUrl) return null;
-
-  return {
-    blobUrl: storageUrl,
-    contentType: enriched.contentType ?? inferContentTypeFromFilename(enriched.filename),
-  };
 }
 
 export function isImageContentType(contentType?: string): boolean {
@@ -269,10 +367,7 @@ export const filesService = {
   getById: async (id: string): Promise<FileItem | undefined> => {
     try {
       const data = await fetchApi(`/files/${id}`);
-      const item = normalizeFileItem(data);
-      const storageUrl = findStorageUrl(data);
-      if (storageUrl) return { ...item, url: storageUrl };
-      return item;
+      return mapFileRecord(data);
     } catch {
       return undefined;
     }
@@ -280,47 +375,49 @@ export const filesService = {
 
   upload: async (file: File): Promise<FileItem> => {
     const data = await uploadFormApi('/files', toFormData(file), 'POST');
-    return normalizeFileItem(data);
+    return mapFileRecord(data);
   },
 
   replace: async (id: string, file: File): Promise<FileItem> => {
     const data = await uploadFormApi(`/files/${id}`, toFormData(file), 'PUT');
-    return normalizeFileItem(data);
+    return mapFileRecord(data);
   },
 
   remove: async (id: string): Promise<void> => {
     await deleteApi(`/files/${id}`);
+    storageUrlCache.delete(id);
   },
 
   openInNewTab: async (item: FileItem): Promise<void> => {
-    const blobResult = await fetchFileContentBlob(await enrichFileItem(item));
+    const storageUrl = await resolveStorageUrl(item);
+    if (storageUrl) {
+      window.open(storageUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const blobResult = await fetchFileContentBlob(item);
     if (blobResult) {
       window.open(blobResult.blobUrl, '_blank', 'noopener,noreferrer');
       setTimeout(() => revokeBlobUrl(blobResult.blobUrl), 60_000);
       return;
     }
 
-    const storageUrl = await resolveStorageUrl(item);
-    if (!storageUrl) {
-      throw new Error('Could not load file. The download URL may be unavailable.');
-    }
-    window.open(storageUrl, '_blank', 'noopener,noreferrer');
+    throw new Error('Could not load file. The download URL may be unavailable.');
   },
 
   download: async (item: FileItem): Promise<void> => {
     const filename = item.filename ?? 'download';
-    const enriched = await enrichFileItem(item);
 
-    const blobResult = await fetchFileContentBlob(enriched);
-    if (blobResult) {
-      triggerBrowserDownload(blobResult.blobUrl, filename);
-      setTimeout(() => revokeBlobUrl(blobResult.blobUrl), 1000);
+    const storageUrl = await resolveStorageUrl(item);
+    if (storageUrl) {
+      triggerBrowserDownload(storageUrl, filename);
       return;
     }
 
-    const storageUrl = await resolveStorageUrl(enriched);
-    if (storageUrl) {
-      triggerBrowserDownload(storageUrl, filename);
+    const blobResult = await fetchFileContentBlob(item);
+    if (blobResult) {
+      triggerBrowserDownload(blobResult.blobUrl, filename);
+      setTimeout(() => revokeBlobUrl(blobResult.blobUrl), 1000);
       return;
     }
 

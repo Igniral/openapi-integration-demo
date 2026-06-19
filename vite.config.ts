@@ -23,8 +23,88 @@
  *   VITE_DEV_PORT          → local port (default 3001)
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+
+async function pipeUpstreamBody(upstream: Response, res: ServerResponse): Promise<void> {
+  const contentType = upstream.headers.get('content-type');
+  if (contentType) {
+    res.setHeader('Content-Type', contentType);
+  }
+  const disposition = upstream.headers.get('content-disposition');
+  if (disposition) {
+    res.setHeader('Content-Disposition', disposition);
+  }
+
+  if (upstream.body) {
+    await pipeline(Readable.fromWeb(upstream.body), res);
+    return;
+  }
+
+  res.end();
+}
+
+/** Dev-only middleware: returns presigned storage URL from redirect (no byte download). */
+function fileResolvePlugin(appUrl: string): Plugin {
+  return {
+    name: 'igniral-file-resolve',
+    configureServer(server) {
+      server.middlewares.use('/api/file-resolve', (req, res) => {
+        void handleFileResolve(req, res, appUrl);
+      });
+    },
+  };
+}
+
+async function handleFileResolve(
+  req: IncomingMessage,
+  res: ServerResponse,
+  appUrl: string,
+): Promise<void> {
+  if (req.method !== 'GET') {
+    res.statusCode = 405;
+    res.end('Method not allowed');
+    return;
+  }
+
+  const id = req.url?.match(/^\/([0-9a-f-]{36})(?:\?.*)?$/i)?.[1];
+  if (!id) {
+    res.statusCode = 400;
+    res.end('Missing file id');
+    return;
+  }
+
+  const auth = req.headers.authorization;
+  if (typeof auth !== 'string') {
+    res.statusCode = 401;
+    res.end('Authorization required');
+    return;
+  }
+
+  try {
+    const upstream = await fetch(`${appUrl}/api/files/${id}/file`, {
+      headers: { Authorization: auth, Accept: '*/*' },
+      redirect: 'manual',
+    });
+
+    if (upstream.status >= 300 && upstream.status < 400) {
+      const location = upstream.headers.get('Location');
+      if (location) {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ url: location }));
+        return;
+      }
+    }
+
+    res.statusCode = upstream.status || 502;
+    res.end('Could not resolve file URL');
+  } catch {
+    res.statusCode = 502;
+    res.end('File resolve failed');
+  }
+}
 
 /** Dev-only middleware: streams Igniral file bytes (follows GCS redirect server-side). */
 function fileContentPlugin(appUrl: string): Plugin {
@@ -75,17 +155,7 @@ async function handleFileContent(
       return;
     }
 
-    const contentType = upstream.headers.get('content-type');
-    if (contentType) {
-      res.setHeader('Content-Type', contentType);
-    }
-    const disposition = upstream.headers.get('content-disposition');
-    if (disposition) {
-      res.setHeader('Content-Disposition', disposition);
-    }
-
-    const buffer = Buffer.from(await upstream.arrayBuffer());
-    res.end(buffer);
+    await pipeUpstreamBody(upstream, res);
   } catch {
     res.statusCode = 502;
     res.end('File content fetch failed');
@@ -143,17 +213,7 @@ async function handleFileProxy(req: IncomingMessage, res: ServerResponse): Promi
       return;
     }
 
-    const contentType = upstream.headers.get('content-type');
-    if (contentType) {
-      res.setHeader('Content-Type', contentType);
-    }
-    const disposition = upstream.headers.get('content-disposition');
-    if (disposition) {
-      res.setHeader('Content-Disposition', disposition);
-    }
-
-    const buffer = Buffer.from(await upstream.arrayBuffer());
-    res.end(buffer);
+    await pipeUpstreamBody(upstream, res);
   } catch {
     res.statusCode = 502;
     res.end('File proxy fetch failed');
@@ -168,7 +228,7 @@ export default defineConfig(({ mode }) => {
   const port = Number(env.VITE_DEV_PORT || 3001);
 
   return {
-    plugins: [react(), fileContentPlugin(appUrl), fileProxyPlugin()],
+    plugins: [react(), fileResolvePlugin(appUrl), fileContentPlugin(appUrl), fileProxyPlugin()],
     server: {
       port,
       proxy: {

@@ -1,11 +1,12 @@
 /**
- * FilePreview.tsx — Authenticated image/file preview
+ * FilePreview.tsx — Image/file preview with blob fallback for attachment URLs
  */
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Eye, FileText, Loader2 } from 'lucide-react';
 import {
-  fetchFileBlobUrl,
+  fetchPreviewBlobFallback,
   FileItem,
+  getPreviewSource,
   isImageFile,
   revokeBlobUrl,
 } from '../services/filesService';
@@ -21,23 +22,25 @@ const FilePreview: React.FC<FilePreviewProps> = ({
   variant = 'thumbnail',
   className = '',
 }) => {
-  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [src, setSrc] = useState<string | null>(null);
   const [contentType, setContentType] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
+  const blobFallbackTried = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    blobFallbackTried.current = false;
     setLoading(true);
     setFailed(false);
 
-    void fetchFileBlobUrl(item).then((result) => {
+    void getPreviewSource(item).then((result) => {
       if (cancelled) {
-        if (result) revokeBlobUrl(result.blobUrl);
+        if (result?.isBlob) revokeBlobUrl(result.src);
         return;
       }
       if (result) {
-        setBlobUrl(result.blobUrl);
+        setSrc(result.src);
         setContentType(result.contentType);
         setFailed(false);
       } else {
@@ -48,12 +51,35 @@ const FilePreview: React.FC<FilePreviewProps> = ({
 
     return () => {
       cancelled = true;
-      setBlobUrl((prev) => {
+      setSrc((prev) => {
         revokeBlobUrl(prev);
         return null;
       });
     };
   }, [item.id, item.url, item.filename]);
+
+  const handleImgError = useCallback(() => {
+    if (blobFallbackTried.current || !item.id) {
+      setFailed(true);
+      return;
+    }
+    blobFallbackTried.current = true;
+    setLoading(true);
+
+    void fetchPreviewBlobFallback(item).then((result) => {
+      setSrc((prev) => {
+        revokeBlobUrl(prev);
+        return result?.src ?? null;
+      });
+      if (result) {
+        setContentType(result.contentType);
+        setFailed(false);
+      } else {
+        setFailed(true);
+      }
+      setLoading(false);
+    });
+  }, [item]);
 
   if (loading) {
     return (
@@ -63,7 +89,7 @@ const FilePreview: React.FC<FilePreviewProps> = ({
     );
   }
 
-  if (failed || !blobUrl) {
+  if (failed || !src) {
     return (
       <div className={`file-preview file-preview-${variant} file-preview-fallback ${className}`}>
         <FileText size={variant === 'full' ? 32 : 20} />
@@ -76,8 +102,11 @@ const FilePreview: React.FC<FilePreviewProps> = ({
   if (showImage) {
     return (
       <img
-        src={blobUrl}
+        src={src}
         alt={item.filename ?? 'File preview'}
+        loading={variant === 'thumbnail' ? 'lazy' : 'eager'}
+        decoding="async"
+        onError={handleImgError}
         className={`file-preview file-preview-${variant} file-preview-image ${className}`}
       />
     );
