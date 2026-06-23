@@ -3,3 +3,8 @@ dist
 .env
 *.local
 .DS_Store
+
+# Tenant-specific OpenAPI exports from the Igniral dashboard — keep local only
+*-openapi.yaml
+openapi.yaml
+*.openapi.yaml

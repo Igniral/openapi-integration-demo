@@ -1,6 +1,6 @@
 # API Guide — Consuming Igniral
 
-This document explains how this template talks to Igniral services. The API contract for the demo schema is in [`igniralconsumeapi-openapi.yaml`](../igniralconsumeapi-openapi.yaml).
+This document explains how this template talks to Igniral services. For request/response shapes and paths, export your application's OpenAPI spec from the [Igniral dashboard](https://igniral.com) and keep it locally — it is not shipped with this template.
 
 ## Architecture overview
 
@@ -32,7 +32,7 @@ In production, configure nginx (see [DEPLOYMENT.md](./DEPLOYMENT.md)).
 | **Google OAuth** | `auth.igniral.io` | **Yes** — query param `applicationId` |
 | **2FA** (setup, enable, login verify) | `auth.igniral.io` | **Yes** — header `X-Application-Id` |
 
-The OpenAPI spec [`igniralconsumeapi-openapi.yaml`](../igniralconsumeapi-openapi.yaml) documents the **App API server** (`your-app-xxxx.igniral.io`). Auth endpoints override with `auth.igniral.io` per operation.
+Your exported OpenAPI spec documents the **App API server** (`your-app-xxxx.igniral.io`). Auth endpoints override with `auth.igniral.io` per operation.
 
 > **Note:** Igniral Dashboard Swagger UI may use an internal gateway path (`/api/proxy/{applicationId}`). That is for dashboard session auth only — external clients and Postman should use the app subdomain directly.
 
@@ -233,6 +233,6 @@ try {
 
 ## OpenAPI reference
 
-Download or inspect [`igniralconsumeapi-openapi.yaml`](../igniralconsumeapi-openapi.yaml) for the full schema, request/response shapes, and security requirements.
+Export the OpenAPI spec from your Igniral application dashboard whenever you need the full schema, request/response shapes, or security requirements. Store the file locally and add `*-openapi.yaml` to your ignore rules if needed (this template already ignores common export names).
 
-When you change your Igniral schema, export a new OpenAPI spec from the dashboard and update your TypeScript interfaces and services accordingly. See [CUSTOMIZATION.md](./CUSTOMIZATION.md).
+When you change your Igniral schema, export a fresh spec and update your TypeScript interfaces and services accordingly. See [CUSTOMIZATION.md](./CUSTOMIZATION.md).

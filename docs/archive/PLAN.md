@@ -2,7 +2,7 @@
 
 > **Note:** Internal design notes from the initial demo build. For current documentation, see [README.md](../../README.md) and [docs/](../../).
 
-Demo application aligned with [igniralconsumeapi-openapi.yaml](../../igniralconsumeapi-openapi.yaml).
+Demo application aligned with a typical Igniral `demo` + `files` schema. Export your own OpenAPI spec from the dashboard for local reference — it is not committed to this repository.
 
 ## Phase status
 

@@ -3,10 +3,10 @@
  * demoService.ts — CRUD service layer for /api/demo
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * TUTORIAL: Consuming the IgniralConsumeAPI app API
+ * TUTORIAL: Consuming your Igniral App API
  *
  * Igniral generates REST endpoints from your Schema Builder.
- * This demo uses the `demo` resource per igniralconsumeapi-openapi.yaml:
+ * This demo uses the `demo` resource (typical Igniral demo schema):
  *
  *   GET    /api/demo       → list all
  *   GET    /api/demo/:id   → get one
@@ -21,7 +21,7 @@
  */
 import { fetchApi, postApi, putApi, deleteApi } from '../api/config';
 
-/** Shape of the `demo` resource per OpenAPI Demo schema. */
+/** Shape of the `demo` resource — align fields with your exported OpenAPI schema. */
 export interface DemoItem {
   id: string;
   value: string;

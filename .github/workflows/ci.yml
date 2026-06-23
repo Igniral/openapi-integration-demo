@@ -24,7 +24,7 @@ jobs:
         env:
           VITE_IGNIRAL_AUTH_URL: https://auth.igniral.io
           VITE_IGNIRAL_APP_URL: https://your-app-xxxx.igniral.io
-          VITE_IGNIRAL_APPLICATION_ID: f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1
+          VITE_IGNIRAL_APPLICATION_ID: 00000000-0000-0000-0000-000000000000
           VITE_GOOGLE_CLIENT_ID: 000000000000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com
 
       - run: npm audit --audit-level=high

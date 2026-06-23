@@ -14,7 +14,7 @@ Use at the top of **integration and infrastructure files** (one block per file):
  * demoService.ts — CRUD service layer for /api/demo
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * TUTORIAL: Consuming the IgniralConsumeAPI app API
+ * TUTORIAL: Consuming your Igniral App API
  * ...
  */
 ```

@@ -9,7 +9,7 @@
 interface ImportMetaEnv {
   /** Igniral auth service URL (e.g. https://auth.igniral.io) */
   readonly VITE_IGNIRAL_AUTH_URL: string;
-  /** Igniral app API URL (e.g. https://igniralconsumeapi-b69a268a.igniral.io) */
+  /** Igniral app API URL (e.g. https://your-app-xxxx.igniral.io) */
   readonly VITE_IGNIRAL_APP_URL: string;
   /** Vite dev server port */
   readonly VITE_DEV_PORT: string;

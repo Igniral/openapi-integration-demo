@@ -51,7 +51,7 @@ const Layout: React.FC = () => {
           </button>
           <div className="sidebar-api-tag">
             <Sparkles size={11} />
-            IgniralConsumeAPI
+            App API demo
           </div>
         </div>
       </aside>

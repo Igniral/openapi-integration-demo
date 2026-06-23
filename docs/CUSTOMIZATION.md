@@ -12,9 +12,9 @@ The integration layer (`src/api/config.ts`) rarely needs changes. Most customiza
 
 ## Step 1: Update environment and OpenAPI
 
-1. Create your application in the [Igniral dashboard](https://igniral.io).
+1. Create your application in the [Igniral dashboard](https://igniral.com).
 2. Update `.env` with your `VITE_IGNIRAL_APP_URL` and `VITE_IGNIRAL_APPLICATION_ID`.
-3. Export your OpenAPI spec from Igniral and replace or merge into `igniralconsumeapi-openapi.yaml`.
+3. Export your OpenAPI spec from Igniral and save it **locally** (for example `my-app-openapi.yaml`). Use it as a reference when writing TypeScript interfaces and service paths — **do not commit** tenant-specific exports (URLs, application IDs, and tokens belong in `.env`, not in Git).
 4. Update redirect URIs in the dashboard for each environment (local, staging, production).
 
 ## Step 2: Create a service for your resource

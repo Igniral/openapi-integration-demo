@@ -3,7 +3,7 @@
  * passwordApi.ts — Password recovery (forgot/reset flow)
  * ═══════════════════════════════════════════════════════════════════════════
  *
- * Endpoints per igniralconsumeapi-openapi.yaml:
+ * Endpoints (Igniral Auth — same across applications):
  *   POST /api/user/request-password-reset  → sends reset code to email
  *   POST /api/user/reset-password          → set new password with oobCode
  *

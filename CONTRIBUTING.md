@@ -13,7 +13,7 @@ Thank you for improving this template. Contributions that help developers fork a
 
 - Large UI redesigns unrelated to Igniral integration
 - Adding heavy dependencies without strong justification
-- Committing `.env`, credentials, or tenant-specific URLs
+- Committing `.env`, credentials, tenant-specific URLs, or OpenAPI exports from the Igniral dashboard
 
 ## Development setup
 

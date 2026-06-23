@@ -4,7 +4,7 @@ A **GitHub template** for building React apps that consume **Igniral Auth** and 
 
 Use **Use this template** on GitHub to create your own repository, then follow [Getting Started](docs/GETTING_STARTED.md).
 
-The API contract for the demo schema is in [`igniralconsumeapi-openapi.yaml`](./igniralconsumeapi-openapi.yaml).
+Export your application's OpenAPI spec from the [Igniral dashboard](https://igniral.com) and keep it **locally** as a reference when adapting services and types — do not commit it (it contains tenant-specific URLs and IDs). See [Customization](docs/CUSTOMIZATION.md).
 
 ## Quick start
 

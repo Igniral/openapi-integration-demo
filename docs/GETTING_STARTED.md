@@ -56,6 +56,10 @@ https://your-app-name-xxxx.igniral.io
 
 Find it in the application dashboard under **API** or **Deployment**.
 
+### Export OpenAPI (local only)
+
+Download your application's OpenAPI spec from the Igniral dashboard when you need paths, schemas, or Postman import. Keep the file on your machine — **do not commit it to Git**. This template ignores common export names (`*-openapi.yaml`, `openapi.yaml`) because they contain tenant-specific URLs and application IDs.
+
 ## 3. Configure environment variables
 
 Copy the example file and edit values:
