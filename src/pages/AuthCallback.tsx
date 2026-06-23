@@ -25,6 +25,9 @@ const AuthCallback: React.FC = () => {
     const email = searchParams.get('email');
     const error = searchParams.get('error');
 
+    // Remove tokens from the URL immediately to avoid history/log/referrer leakage.
+    window.history.replaceState({}, document.title, window.location.pathname);
+
     if (error) {
       setStatus('error');
       setErrorMessage(decodeURIComponent(error));

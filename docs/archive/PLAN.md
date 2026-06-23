@@ -1,8 +1,8 @@
-# Implementation plan — completed
+# Implementation plan — archived
 
-Demo application at `/home/hac/Documents/GitHub/igniral-consume-api-demo`.
+> **Note:** Internal design notes from the initial demo build. For current documentation, see [README.md](../../README.md) and [docs/](../../).
 
-Aligned with [igniralconsumeapi-openapi.yaml](./igniralconsumeapi-openapi.yaml).
+Demo application aligned with [igniralconsumeapi-openapi.yaml](../../igniralconsumeapi-openapi.yaml).
 
 ## Phase status
 
@@ -29,7 +29,7 @@ Aligned with [igniralconsumeapi-openapi.yaml](./igniralconsumeapi-openapi.yaml).
 - `POST /api/user/request-password-reset`
 - `POST /api/user/reset-password`
 
-### App API (`igniralconsumeapi-b69a268a.igniral.io`)
+### App API (your Igniral app subdomain)
 
 - `GET/POST /api/demo`
 - `GET/PUT/DELETE /api/demo/:id`

@@ -35,9 +35,13 @@ const AUTH_LOGIN_URL = '/api/auth/api/oauth/login';
 export const AUTH_BASE_URL =
   import.meta.env.VITE_IGNIRAL_AUTH_URL || 'https://auth.igniral.io';
 
-/** Igniral application UUID — required for login and 2FA (see OpenAPI gateway path). */
+/** Igniral application UUID — used for OAuth and 2FA only, not App API CRUD. */
 export const APPLICATION_ID = import.meta.env.VITE_IGNIRAL_APPLICATION_ID || '';
 
+/**
+ * Returns the configured Igniral application UUID.
+ * Used for Google OAuth and 2FA — not required for App API CRUD or Postman.
+ */
 export function getApplicationId(): string {
   return APPLICATION_ID;
 }
@@ -97,12 +101,15 @@ export const fetchApi = async (endpoint: string, options: RequestInit = {}) => {
   return response.json();
 };
 
+/** POST to the Igniral APP API with JSON body. */
 export const postApi = async (endpoint: string, body: unknown) =>
   fetchApi(endpoint, { method: 'POST', body: JSON.stringify(body) });
 
+/** PUT to the Igniral APP API with JSON body. */
 export const putApi = async (endpoint: string, body: unknown) =>
   fetchApi(endpoint, { method: 'PUT', body: JSON.stringify(body) });
 
+/** DELETE on the Igniral APP API. Returns null on 204 No Content. */
 export const deleteApi = async (endpoint: string) =>
   fetchApi(endpoint, { method: 'DELETE' });
 
@@ -162,15 +169,10 @@ export interface LoginResponse {
  * Call verify2faChallenge() in twoFactorApi.ts with the TOTP code.
  */
 export const loginApi = async (email: string, password: string): Promise<LoginResponse> => {
-  const body: Record<string, string> = { email, password };
-  if (APPLICATION_ID) {
-    body.applicationId = APPLICATION_ID;
-  }
-
   const response = await fetch(AUTH_LOGIN_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ email, password }),
   });
 
   const data = (await response.json().catch(() => null)) as LoginResponse | null;
@@ -186,7 +188,7 @@ export const loginApi = async (email: string, password: string): Promise<LoginRe
   return data ?? {};
 };
 
-/** Extracts the usable JWT from a login or 2FA verify response. */
-export function extractToken(data: LoginResponse): string | undefined {
-  return data.idToken || data.accessToken;
+/** Extracts the usable JWT from login, 2FA verify, or Google token exchange responses. */
+export function extractToken(data: LoginResponse & { token?: string }): string | undefined {
+  return data.idToken || data.accessToken || data.token;
 }

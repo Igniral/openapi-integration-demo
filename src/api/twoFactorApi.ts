@@ -128,6 +128,7 @@ function normalize2faSetup(raw: Record<string, unknown>): TwoFactorSetup {
   };
 }
 
+/** GET /user/2fa/status — returns TOTP status and whether 2FA can be enabled. */
 export const get2faStatus = async (): Promise<TwoFactorStatus> => {
   const response = await authFetch(`${AUTH_BASE}/user/2fa/status`);
   if (!response.ok) {
@@ -137,6 +138,7 @@ export const get2faStatus = async (): Promise<TwoFactorStatus> => {
   return normalize2faStatus(data);
 };
 
+/** POST /user/2fa/setup — generates TOTP secret and QR code for authenticator apps. */
 export const setup2fa = async (): Promise<TwoFactorSetup> => {
   const response = await authFetch(`${AUTH_BASE}/user/2fa/setup`, {
     method: 'POST',
@@ -148,6 +150,7 @@ export const setup2fa = async (): Promise<TwoFactorSetup> => {
   return normalize2faSetup(data);
 };
 
+/** POST /user/2fa/enable — confirms 2FA setup with a TOTP code from the authenticator app. */
 export const enable2fa = async (code: string): Promise<void> => {
   const response = await authFetch(`${AUTH_BASE}/user/2fa/enable`, {
     method: 'POST',
@@ -159,6 +162,7 @@ export const enable2fa = async (code: string): Promise<void> => {
   }
 };
 
+/** POST /user/2fa/disable — disables 2FA; requires a valid TOTP code. */
 export const disable2fa = async (code: string): Promise<void> => {
   const response = await authFetch(`${AUTH_BASE}/user/2fa/disable`, {
     method: 'POST',
@@ -170,6 +174,12 @@ export const disable2fa = async (code: string): Promise<void> => {
   }
 };
 
+/**
+ * POST /oauth/verify-2fa — completes login when 2FA is enabled.
+ * @param challengeId - Returned by loginApi when twoFactorRequired is true
+ * @param totpCode - Six-digit code from authenticator app
+ * @returns Login response with idToken/accessToken
+ */
 export const verify2faChallenge = async (challengeId: string, totpCode: string) => {
   const response = await fetch(`${AUTH_BASE}/oauth/verify-2fa`, {
     method: 'POST',

@@ -3,19 +3,39 @@
 # ═══════════════════════════════════════════════════════════════════════════
 #
 # TUTORIAL: In production the Vite proxy does NOT exist.
-# This nginx config mirrors vite.config.ts rules:
-#   /api/auth/* → auth.igniral.io
-#   /api/app/*  → igniralconsumeapi-b69a268a.igniral.io
-#   /*          → static files from dist/ (SPA fallback to index.html)
+# Replace demo.example.com and your-app-xxxx.igniral.io with your values.
+#
+# Proxy rules (mirror vite.config.ts):
+#   /api/auth/*        → auth.igniral.io
+#   /api/app/*         → your-app-xxxx.igniral.io
+#   /api/file-content/* → your-app (optional — programmatic file download)
+#   /*                 → static files from dist/ (SPA fallback)
 #
 # File downloads: Igniral redirects GET /api/files/{id}/file to a presigned GCS URL.
-# Browsers cannot follow that redirect via fetch() (CORS). In dev, Vite exposes
-# /api/file-content/{id} which follows the redirect server-side. Mirror that in
-# production if you need programmatic download with a filename.
+# Browsers cannot follow that redirect via fetch() (CORS). Mirror the dev middleware
+# at /api/file-content/{id} if you need programmatic download with a filename.
 
+# Redirect HTTP to HTTPS
 server {
     listen 80;
     server_name demo.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl http2;
+    server_name demo.example.com;
+
+    # Replace with your certificate paths (e.g. Let's Encrypt)
+    ssl_certificate     /etc/ssl/certs/demo.example.com.crt;
+    ssl_certificate_key /etc/ssl/private/demo.example.com.key;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
     root /var/www/igniral-consume-api-demo/dist;
     index index.html;
 
@@ -31,9 +51,18 @@ server {
     }
 
     location /api/app/ {
-        proxy_pass https://igniralconsumeapi-b69a268a.igniral.io/;
-        proxy_set_header Host igniralconsumeapi-b69a268a.igniral.io;
-        proxy_set_header Origin https://igniralconsumeapi-b69a268a.igniral.io;
+        proxy_pass https://your-app-xxxx.igniral.io/;
+        proxy_set_header Host your-app-xxxx.igniral.io;
+        proxy_set_header Origin https://your-app-xxxx.igniral.io;
+        proxy_ssl_server_name on;
+    }
+
+    # Optional: stream file bytes server-side (requires Authorization from client).
+    # Adjust proxy_pass host to match VITE_IGNIRAL_APP_URL.
+    location ~ ^/api/file-content/([0-9a-f-]{36})$ {
+        proxy_pass https://your-app-xxxx.igniral.io/api/files/$1/file;
+        proxy_set_header Host your-app-xxxx.igniral.io;
+        proxy_set_header Authorization $http_authorization;
         proxy_ssl_server_name on;
     }
 }

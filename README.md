@@ -1,24 +1,15 @@
 # Igniral Consume API Demo
 
-Tutorial-style demo client for **Igniral Auth** + **IgniralConsumeAPI** (`/api/demo` CRUD). Source files include comments describing endpoints, flows, and reusable patterns.
+A **GitHub template** for building React apps that consume **Igniral Auth** and your **Igniral App API**. Includes login, OAuth, 2FA, CRUD, file upload, and password recovery — with tutorial comments in the integration layer.
 
-The API contract is defined in [igniralconsumeapi-openapi.yaml](./igniralconsumeapi-openapi.yaml).
+Use **Use this template** on GitHub to create your own repository, then follow [Getting Started](docs/GETTING_STARTED.md).
 
-## Learning path (read the code in this order)
-
-1. `vite.config.ts` — dev proxy and why it avoids CORS
-2. `src/api/config.ts` — HTTP client + login (core integration)
-3. `src/context/AuthContext.tsx` — JWT session on the client
-4. `src/pages/Login.tsx` + `AuthCallback.tsx` — email auth and Google OAuth
-5. `src/services/demoService.ts` — CRUD pattern for any Igniral resource
-6. `src/services/filesService.ts` + `pages/Files*` — multipart file upload
-7. `src/api/twoFactorApi.ts` + `pages/Settings.tsx` — 2FA TOTP
-8. `src/api/passwordApi.ts` — password recovery
+The API contract for the demo schema is in [`igniralconsumeapi-openapi.yaml`](./igniralconsumeapi-openapi.yaml).
 
 ## Quick start
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # set your Igniral URLs and Application ID
 npm install
 npm run dev
 ```
@@ -27,83 +18,103 @@ Open [http://localhost:3001](http://localhost:3001).
 
 ### Igniral prerequisites
 
-1. User in **IgniralConsumeAPI** with CRUD permissions on `/api/demo`
-2. Registered redirect URI: `http://localhost:3001/auth/callback`
-3. Google Sign-In enabled in the dashboard (for OAuth)
+1. Application in [Igniral dashboard](https://igniral.io) with CRUD permissions on `/api/demo` and `/api/files`
+2. Redirect URI: `http://localhost:3001/auth/callback`
+3. (Optional) Google Sign-In enabled for OAuth
+
+See [Getting Started](docs/GETTING_STARTED.md) for step-by-step dashboard setup.
+
+## Environment variables
+
+| Variable | Default | Required | Description |
+|----------|---------|----------|-------------|
+| `VITE_IGNIRAL_AUTH_URL` | `https://auth.igniral.io` | No | Auth service |
+| `VITE_IGNIRAL_APP_URL` | — | **Yes** | Your application API subdomain |
+| `VITE_IGNIRAL_APPLICATION_ID` | — | For OAuth/2FA | Application UUID — **not** needed for App API or Postman CRUD |
+| `VITE_DEV_PORT` | `3001` | No | Dev server port |
+
+> **Postman:** use `VITE_IGNIRAL_APP_URL` as base URL + `Authorization: Bearer <token>`. No application ID on CRUD calls.
+>
+> `VITE_IGNIRAL_APPLICATION_ID` is only used by auth flows in this SPA (Google OAuth, 2FA). See [API Guide](docs/API_GUIDE.md#when-is-application-id-required).
 
 ## Scripts
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Dev server with proxy to Igniral (port 3001) |
-| `npm run build` | Production build in `dist/` |
-| `npm run preview` | Preview local build |
-
-## Environment variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `VITE_IGNIRAL_AUTH_URL` | `https://auth.igniral.io` | Auth service |
-| `VITE_IGNIRAL_APP_URL` | `https://igniralconsumeapi-b69a268a.igniral.io` | Data API |
-| `VITE_DEV_PORT` | `3001` | Dev server port |
+| `npm run dev` | Dev server with proxy to Igniral |
+| `npm run build` | Type-check and production build in `dist/` |
+| `npm run preview` | Preview local build (no Igniral proxy) |
 
 ## Architecture (development)
 
 ```
 Browser → localhost:3001/api/auth/* → auth.igniral.io
-        → localhost:3001/api/app/*  → igniralconsumeapi-b69a268a.igniral.io
+        → localhost:3001/api/app/*  → your-app.igniral.io
 ```
 
 ## Features
 
-| Phase | Feature | Route / endpoint |
-|------|---------|-----------------|
-| 1 | Email/password login | `POST /api/auth/api/oauth/login` |
-| 2 | Google OAuth | `/auth/callback` |
-| 3 | Demo CRUD | `GET/POST/PUT/DELETE /api/app/api/demo` |
-| 4 | File upload | `GET/POST/DELETE /api/app/api/files` |
-| 5 | 2FA TOTP | `/settings`, `verify-2fa` on login |
-| 6 | Password recovery | `/forgot-password`, `/reset-password` |
-| 7 | Production | See `nginx.conf.example` |
+| Feature | Route / endpoint |
+|---------|-----------------|
+| Email/password login | `POST /api/auth/api/oauth/login` |
+| Google OAuth | `/auth/callback` |
+| Demo CRUD | `GET/POST/PUT/DELETE /api/app/api/demo` |
+| File upload | `GET/POST/DELETE /api/app/api/files` |
+| 2FA TOTP | `/settings` |
+| Password recovery | `/forgot-password`, `/reset-password` |
+
+## Documentation
+
+| Guide | Description |
+|-------|-------------|
+| [Getting Started](docs/GETTING_STARTED.md) | Fork, configure Igniral, run locally |
+| [API Guide](docs/API_GUIDE.md) | Consume Igniral Auth + App API |
+| [Customization](docs/CUSTOMIZATION.md) | Adapt the template to your schema |
+| [Deployment](docs/DEPLOYMENT.md) | Production with nginx and HTTPS |
+| [Security](docs/SECURITY.md) | Risks, checklist, best practices |
+| [Commenting](docs/COMMENTING.md) | Documentation standards for this template |
+
+## Learning path (read the code)
+
+1. `vite.config.ts` — dev proxy
+2. `src/api/config.ts` — HTTP client + login
+3. `src/context/AuthContext.tsx` — JWT session
+4. `src/pages/Login.tsx` + `AuthCallback.tsx` — auth flows
+5. `src/services/demoService.ts` — CRUD pattern
+6. `src/services/filesService.ts` — file upload
+7. `src/api/twoFactorApi.ts` + `pages/Settings.tsx` — 2FA
+8. `src/api/passwordApi.ts` — password recovery
 
 ## Production
 
-The Vite proxy does **not** apply to static builds. Use a reverse proxy:
-
-```bash
-npm run build
-# Serve dist/ + nginx per nginx.conf.example
-```
+The Vite proxy does not apply to static builds. Use a reverse proxy — see [Deployment](docs/DEPLOYMENT.md) and [`nginx.conf.example`](./nginx.conf.example).
 
 ## Project structure
 
 ```
 src/
-├── api/           config, twoFactorApi, passwordApi
-├── context/       AuthContext
+├── api/           config, twoFactorApi, passwordApi, apiError
+├── context/       AuthContext, ReadOnlyContext
 ├── services/      demoService, filesService
-├── components/    Layout, DemoForm, FileUploadZone
+├── components/    Layout, DemoForm, FileUploadZone, ...
 └── pages/         Login, Demo*, Files*, Settings, Forgot/Reset password
+docs/              Detailed guides (linked above)
 ```
-
-See [PLAN.md](./PLAN.md) for the original design notes.
 
 ## Troubleshooting
 
-### `Read-only mode: Application limit exceeded (2/1)`
+### Read-only mode
 
-This comes from **Igniral**, not from this demo client. Your tenant has more applications than your plan allows (e.g. 2 apps on a 1-app plan). Igniral blocks **writes** (POST, PUT, DELETE) until you:
-
-1. Open the [Igniral dashboard](https://igniral.io) → **Applications**
-2. **Delete or archive** an unused application (e.g. old `storyhub-v2` if you no longer need it), **or**
-3. **Upgrade** your plan to allow more applications
-
-**Reads** (GET list/detail) may still work in read-only mode. The app shows a banner and disables create/edit/delete when this limit is detected.
+Igniral blocks writes when your plan application limit is exceeded. Delete unused apps or upgrade in the [Igniral dashboard](https://igniral.io). See [Getting Started — Troubleshooting](docs/GETTING_STARTED.md#troubleshooting).
 
 ### Wrong API or credentials
 
-If you see *resource not found* or *access denied* (without read-only wording), verify `.env`:
+Verify `VITE_IGNIRAL_APP_URL` and `VITE_IGNIRAL_APPLICATION_ID` in `.env`, restart the dev server, and sign in again.
 
-- `VITE_IGNIRAL_APP_URL=https://igniralconsumeapi-b69a268a.igniral.io`
+## Contributing
 
-Restart `npm run dev` after changing `.env`, then sign in again (clear `localStorage` if you switched apps).
+See [CONTRIBUTING.md](./CONTRIBUTING.md).
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

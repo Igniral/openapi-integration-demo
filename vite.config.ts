@@ -12,7 +12,7 @@
  * Vite forwards local requests to the real backend:
  *
  *   Frontend calls:  GET /api/app/api/demo
- *   Vite rewrites:   GET https://igniralconsumeapi-b69a268a.igniral.io/api/demo
+ *   Vite rewrites:   GET https://your-app-xxxx.igniral.io/api/demo
  *
  * In PRODUCTION the Vite proxy does NOT exist. Configure nginx/Cloudflare
  * with the same rules (see nginx.conf.example).
@@ -224,7 +224,7 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
 
   const authUrl = env.VITE_IGNIRAL_AUTH_URL || 'https://auth.igniral.io';
-  const appUrl = env.VITE_IGNIRAL_APP_URL || 'https://igniralconsumeapi-b69a268a.igniral.io';
+  const appUrl = env.VITE_IGNIRAL_APP_URL || 'https://your-app-xxxx.igniral.io';
   const port = Number(env.VITE_DEV_PORT || 3001);
 
   return {
@@ -249,7 +249,7 @@ export default defineConfig(({ mode }) => {
          * APP proxy — all /api/app/* routes go to your Igniral app subdomain
          *
          * Example:
-         *   /api/app/api/demo  →  https://igniralconsumeapi-b69a268a.igniral.io/api/demo
+         *   /api/app/api/demo  →  https://your-app-xxxx.igniral.io/api/demo
          */
         '/api/app': {
           target: appUrl,

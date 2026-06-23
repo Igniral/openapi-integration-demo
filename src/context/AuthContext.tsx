@@ -24,11 +24,13 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [token, setToken] = useState<string | null>(() => localStorage.getItem('igniral_token'));
 
+  /** Persists JWT to state and localStorage after successful login or OAuth. */
   const login = (newToken: string) => {
     setToken(newToken);
     localStorage.setItem('igniral_token', newToken);
   };
 
+  /** Clears JWT from state and localStorage. Does not redirect — callers handle navigation. */
   const logout = () => {
     setToken(null);
     clearSession();
@@ -41,6 +43,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   );
 };
 
+/**
+ * Access authentication state and session actions.
+ * @returns token, login, logout, and isAuthenticated flag
+ * @throws When used outside AuthProvider
+ */
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (context === undefined) {

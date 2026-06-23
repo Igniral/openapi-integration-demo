@@ -1,3 +1,4 @@
+/** ReadOnlyBanner.tsx — Banner shown when Igniral blocks write operations (plan limits). */
 import React from 'react';
 import { useReadOnly } from '../context/ReadOnlyContext';
 

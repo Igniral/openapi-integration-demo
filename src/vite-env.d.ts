@@ -15,6 +15,8 @@ interface ImportMetaEnv {
   readonly VITE_DEV_PORT: string;
   /** Igniral application UUID (login, OAuth, 2FA) */
   readonly VITE_IGNIRAL_APPLICATION_ID: string;
+  /** Google OAuth client ID for Identity Services (POST /api/oauth/google/token) */
+  readonly VITE_GOOGLE_CLIENT_ID: string;
 }
 
 interface ImportMeta {

@@ -9,7 +9,7 @@
 import { deleteApi, fetchApi, uploadFormApi } from '../api/config';
 
 const APP_HOST =
-  import.meta.env.VITE_IGNIRAL_APP_URL || 'https://igniralconsumeapi-b69a268a.igniral.io';
+  import.meta.env.VITE_IGNIRAL_APP_URL || 'https://your-app-xxxx.igniral.io';
 
 /** Dev middleware — server-side fetch of Igniral file bytes (see vite.config.ts). */
 const FILE_CONTENT_BASE = '/api/file-content';
@@ -113,7 +113,7 @@ function isIgniralAppUrl(url: string): boolean {
   }
 }
 
-/** Presigned object-storage URLs (GCS, S3, etc.). */
+/** Presigned object-storage URLs (GCS, S3, Azure Blob, etc.). */
 export function isPublicStorageUrl(url: string): boolean {
   if (!isAbsoluteHttpUrl(url)) return false;
   if (isIgniralAppUrl(url)) return false;
@@ -351,23 +351,31 @@ function triggerBrowserDownload(href: string, filename: string): void {
   link.remove();
 }
 
+/** True when the MIME type indicates an image suitable for inline preview. */
 export function isImageContentType(contentType?: string): boolean {
   return !!contentType?.toLowerCase().startsWith('image/');
 }
 
+/** True when content type or filename extension indicates an image file. */
 export function isImageFile(item: FileItem): boolean {
   if (isImageContentType(item.contentType)) return true;
   const name = item.filename?.toLowerCase() ?? '';
   return /\.(jpg|jpeg|png|gif|webp|svg|bmp|ico)$/.test(name);
 }
 
+/**
+ * filesService — CRUD and download helpers for /api/files.
+ * Upload uses multipart FormData; previews prefer direct presigned storage URLs.
+ */
 export const filesService = {
+  /** GET /api/files — list all files. Optional RSQL query filter. */
   getAll: async (query?: string): Promise<FileItem[]> => {
     const endpoint = query ? `/files?query=${encodeURIComponent(query)}` : '/files';
     const response = await fetchApi(endpoint);
     return toArray(response);
   },
 
+  /** GET /api/files/:id — returns undefined on 404. */
   getById: async (id: string): Promise<FileItem | undefined> => {
     try {
       const data = await fetchApi(`/files/${id}`);
@@ -377,21 +385,25 @@ export const filesService = {
     }
   },
 
+  /** POST /api/files — multipart upload with a single file field. */
   upload: async (file: File): Promise<FileItem> => {
     const data = await uploadFormApi('/files', toFormData(file), 'POST');
     return mapFileRecord(data);
   },
 
+  /** PUT /api/files/:id — replace existing file content via multipart upload. */
   replace: async (id: string, file: File): Promise<FileItem> => {
     const data = await uploadFormApi(`/files/${id}`, toFormData(file), 'PUT');
     return mapFileRecord(data);
   },
 
+  /** DELETE /api/files/:id — removes file and clears cached storage URL. */
   remove: async (id: string): Promise<void> => {
     await deleteApi(`/files/${id}`);
     storageUrlCache.delete(id);
   },
 
+  /** Opens file in a new tab using presigned URL or dev blob proxy. */
   openInNewTab: async (item: FileItem): Promise<void> => {
     const storageUrl = await resolveStorageUrl(item);
     if (storageUrl) {
@@ -410,6 +422,7 @@ export const filesService = {
     throw new Error('Could not load file. The download URL may be unavailable.');
   },
 
+  /** Triggers browser download with original filename when available. */
   download: async (item: FileItem): Promise<void> => {
     const filename = item.filename ?? 'download';
 
@@ -431,6 +444,11 @@ export const filesService = {
   },
 };
 
+/**
+ * Formats byte size for display (B, KB, MB, GB).
+ * @param bytes - File size in bytes, or undefined
+ * @returns Human-readable size string
+ */
 export function formatFileSize(bytes?: number): string {
   if (bytes == null || bytes === 0) return '—';
   const units = ['B', 'KB', 'MB', 'GB'];
@@ -439,6 +457,7 @@ export function formatFileSize(bytes?: number): string {
   return `${value.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
 }
 
+/** Revokes a blob: URL created for preview or download. Safe to call with null. */
 export function revokeBlobUrl(url: string | null | undefined): void {
   if (url?.startsWith('blob:')) URL.revokeObjectURL(url);
 }

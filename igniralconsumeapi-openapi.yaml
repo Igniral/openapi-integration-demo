@@ -1,14 +1,48 @@
 openapi: 3.1.0
 info:
   title: IgniralConsumeAPI API
-  description: A simple API to demonstrate a single endpoint with a string value.
+  description: |-
+    A simple API to demonstrate a single endpoint with a string value.
+
+    ## Postman Variables (imported from servers[0].variables)
+    - **baseUrl:** `https://igniralconsumeapi-b69a268a.igniral.io`
+    - **applicationId:** `f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1`
+    - **bearerToken:** *(empty — obtain idToken via POST /api/oauth/login)*
+    - **authUrl:** `https://auth.igniral.io`
+
+    ## Google Social Login
+    - **Browser (recommended):** open `https://auth.igniral.io/api/oauth/google/authorize?applicationId=f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1`
+    - **Mobile/SPA only:** `POST /api/oauth/google/token` with `applicationId` and a Google ID Token from the Google Sign-In SDK (not available in Postman)
+
+    ## Two-Factor Authentication
+    1. `POST /api/oauth/login` → copy **idToken** to **bearerToken**
+    2. `POST /api/user/2fa/setup` with `Authorization: Bearer {{bearerToken}}`
+    3. `POST /api/user/2fa/enable` with TOTP code
+
+    ## Postman Import
+    Import this file in a **Private** workspace. Postman Secret Scanner may flag auth-related field names (password, token, secret); that is expected — use Vault or environment variables for real credentials at request time.
   contact:
     name: Igniral Platform
     url: https://igniral.io
   version: v1
 servers:
-- url: https://igniralconsumeapi-b69a268a.igniral.io
-  description: Production API Server
+- url: "{baseUrl}"
+  description: Production API Server — collection variables for Postman import
+  variables:
+    baseUrl:
+      description: Production API server for this application
+      default: https://igniralconsumeapi-b69a268a.igniral.io
+    applicationId:
+      description: Application UUID — required for Google Social Login and Postman
+        setup
+      default: f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1
+    bearerToken:
+      description: Firebase idToken from POST /api/oauth/login — required for 2FA
+        setup endpoints
+      default: ""
+    authUrl:
+      description: "Authentication server for login, 2FA, and password reset"
+      default: https://auth.igniral.io
 - url: /api/proxy/f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1
   description: Dashboard Gateway (Secure - Requires Dashboard Login)
 paths:
@@ -310,9 +344,15 @@ paths:
       - Authentication
       summary: User Authentication
       description: |-
-        Authenticate a user with email and password credentials. Returns an access token that should be used in the Authorization header for subsequent API requests.
+        Authenticate a user with email and password credentials.
+
+        **Without 2FA:** returns `LoginResponse` with `idToken`, `refreshToken`, `email`, `expiresIn`, `localId`. Copy the `idToken` value into the **bearerToken** variable.
+
+        **With 2FA enabled:** returns `TwoFactorChallengeResponse` with `requiresTwoFactor: true`, `challengeId` (UUID, valid 5 min), and `message`. Then call `POST /api/oauth/verify-2fa` with `challengeId` + `totpCode` to get the tokens.
 
         **URL:** https://auth.igniral.io/api/oauth/login
+
+        **Application ID:** `f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1` (collection variable applicationId)
       operationId: loginUser
       requestBody:
         description: User credentials
@@ -323,11 +363,15 @@ paths:
         required: true
       responses:
         "200":
-          description: Authentication successful
+          description: "Authentication successful — returns tokens (LoginResponse)\
+            \ or a 2FA challenge (TwoFactorChallengeResponse with requiresTwoFactor,\
+            \ challengeId, message) if 2FA is enabled"
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/LoginResponse"
+                oneOf:
+                - $ref: "#/components/schemas/LoginResponse"
+                - $ref: "#/components/schemas/TwoFactorChallengeResponse"
         "400":
           description: Bad request - Invalid email format or missing fields
         "401":
@@ -338,8 +382,8 @@ paths:
           description: Internal server error
       security: []
       servers:
-      - url: https://auth.igniral.io
-        description: Production Server
+      - url: "{authUrl}"
+        description: Authentication Server
   /api/user/request-password-reset:
     post:
       tags:
@@ -414,6 +458,10 @@ paths:
       - Two-Factor Authentication
       summary: Get 2FA Status
       description: |-
+        Requires **Authorization: Bearer {{bearerToken}}** (obtain via POST /api/oauth/login).
+
+        **Application ID:** `f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1`
+
         Check whether 2FA is enabled for the authenticated user.
 
         **URL:** https://auth.igniral.io/api/user/2fa/status
@@ -430,14 +478,18 @@ paths:
       security:
       - bearerAuth: []
       servers:
-      - url: https://auth.igniral.io
-        description: Production Server
+      - url: "{authUrl}"
+        description: Authentication Server
   /api/user/2fa/setup:
     post:
       tags:
       - Two-Factor Authentication
       summary: Setup 2FA
       description: |-
+        Requires **Authorization: Bearer {{bearerToken}}** (obtain via POST /api/oauth/login).
+
+        **Application ID:** `f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1`
+
         Generate a new TOTP secret and QR code. The user must scan the QR code with an authenticator app, then confirm with /enable.
 
         **URL:** https://auth.igniral.io/api/user/2fa/setup
@@ -456,14 +508,18 @@ paths:
       security:
       - bearerAuth: []
       servers:
-      - url: https://auth.igniral.io
-        description: Production Server
+      - url: "{authUrl}"
+        description: Authentication Server
   /api/user/2fa/enable:
     post:
       tags:
       - Two-Factor Authentication
       summary: Enable 2FA
       description: |-
+        Requires **Authorization: Bearer {{bearerToken}}** (obtain via POST /api/oauth/login).
+
+        **Application ID:** `f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1`
+
         Confirm 2FA activation by providing a valid TOTP code from the authenticator app. Must be called after /setup.
 
         **URL:** https://auth.igniral.io/api/user/2fa/enable
@@ -485,14 +541,18 @@ paths:
       security:
       - bearerAuth: []
       servers:
-      - url: https://auth.igniral.io
-        description: Production Server
+      - url: "{authUrl}"
+        description: Authentication Server
   /api/user/2fa/disable:
     post:
       tags:
       - Two-Factor Authentication
       summary: Disable 2FA
       description: |-
+        Requires **Authorization: Bearer {{bearerToken}}** (obtain via POST /api/oauth/login).
+
+        **Application ID:** `f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1`
+
         Disable 2FA for the authenticated user. Requires a valid TOTP code for security.
 
         **URL:** https://auth.igniral.io/api/user/2fa/disable
@@ -514,8 +574,8 @@ paths:
       security:
       - bearerAuth: []
       servers:
-      - url: https://auth.igniral.io
-        description: Production Server
+      - url: "{authUrl}"
+        description: Authentication Server
   /api/oauth/verify-2fa:
     post:
       tags:
@@ -548,26 +608,72 @@ paths:
           description: Internal server error
       security: []
       servers:
-      - url: https://auth.igniral.io
-        description: Production Server
+      - url: "{authUrl}"
+        description: Authentication Server
+  /api/oauth/google/authorize:
+    get:
+      tags:
+      - Social Login
+      summary: Google Sign-In (Browser Redirect)
+      description: |-
+        Initiates Google Social Login. **Must be opened in a web browser** — not callable from Postman or curl (302 redirect to Google consent screen).
+
+        **Full URL:** https://auth.igniral.io/api/oauth/google/authorize?applicationId=f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1
+
+        For API/mobile clients, use POST /api/oauth/google/token instead.
+      operationId: googleAuthorize
+      parameters:
+      - $ref: "#/components/parameters/ApplicationIdQueryParam"
+      responses:
+        "302":
+          description: Redirect to Google consent screen
+        "400":
+          description: Invalid or missing applicationId
+      security: []
+      servers:
+      - url: "{authUrl}"
+        description: Authentication Server
+  /api/oauth/google/token:
+    post:
+      tags:
+      - Social Login
+      summary: Google Token Exchange (SDK only)
+      description: |-
+        Exchange a Google ID Token for Igniral access tokens. **For mobile apps or SPAs only** — requires obtaining a Google ID Token client-side via Google Sign-In SDK. Not usable from Postman (use the browser redirect flow instead: GET /api/oauth/google/authorize).
+
+        **URL:** https://auth.igniral.io/api/oauth/google/token
+
+        **applicationId:** `f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1` or {{applicationId}}
+      operationId: googleTokenExchange
+      requestBody:
+        description: Google ID Token and applicationId
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoogleTokenRequest"
+        required: true
+      responses:
+        "200":
+          description: Authentication successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoogleTokenResponse"
+        "400":
+          description: Missing applicationId or Google not configured
+        "401":
+          description: Invalid or expired Google ID Token
+      security: []
+      servers:
+      - url: "{authUrl}"
+        description: Authentication Server
 components:
   schemas:
-    TwoFactorCodeRequest:
-      title: TwoFactorCodeRequest
-      required:
-      - code
-      type: object
-      properties:
-        code:
-          type: string
-          description: 6-digit TOTP code from the authenticator app
-          example: "123456"
-      description: Request body containing a 6-digit TOTP code
     TwoFactorChallengeResponse:
       title: TwoFactorChallengeResponse
       type: object
       properties:
-        twoFactorRequired:
+        requiresTwoFactor:
           type: boolean
           description: Always true when 2FA challenge is issued
         challengeId:
@@ -600,21 +706,26 @@ components:
       title: LoginResponse
       type: object
       properties:
-        accessToken:
+        idToken:
           type: string
-          description: JWT access token for API authorization
-        tokenType:
+          description: Firebase ID token — copy this value to bearerToken for API
+            authorization
+        email:
           type: string
-          description: Token type (typically 'Bearer')
-          example: Bearer
+          description: User email address
         expiresIn:
-          type: integer
+          type: string
           description: Token expiration time in seconds
-          format: int32
         refreshToken:
           type: string
-          description: Refresh token for obtaining new access tokens
-      description: Authentication response containing access token and user information
+          description: Refresh token for obtaining new ID tokens
+        localId:
+          type: string
+          description: Firebase user UID
+        registered:
+          type: boolean
+          description: Whether the user is registered
+      description: Authentication response containing Firebase ID token and user information
     PasswordResetResponse:
       title: PasswordResetResponse
       type: object
@@ -623,27 +734,6 @@ components:
           type: string
           description: Success or status message
       description: Response from password reset operations.
-    TwoFactorSetupResponse:
-      title: TwoFactorSetupResponse
-      type: object
-      properties:
-        success:
-          type: boolean
-          description: Whether setup was successful
-        secret:
-          type: string
-          description: Base32-encoded TOTP secret for manual entry
-          example: JBSWY3DPEHPK3PXP
-        otpauthUri:
-          type: string
-          description: otpauth:// URI for authenticator apps
-        qrCode:
-          type: string
-          description: Base64-encoded PNG QR code as a data URI
-        message:
-          type: string
-          description: Instruction message
-      description: 2FA setup data containing QR code and secret
     PasswordResetCompleteRequest:
       title: PasswordResetCompleteRequest
       required:
@@ -655,11 +745,9 @@ components:
           type: string
           description: Password reset code received from the request-password-reset
             endpoint
-          example: abc123xyz
         newPassword:
           type: string
           description: New password to set. Must meet password complexity requirements.
-          example: NewSecurePassword123!
       description: Request to complete password reset with the code received via email.
     LoginRequest:
       title: LoginRequest
@@ -675,8 +763,8 @@ components:
           example: your_email@example.com
         password:
           type: string
-          description: User password
-          example: your_secure_password
+          description: User password (provide at request time — no default example
+            for Postman compatibility)
       description: Authentication request with email and password
     PasswordResetInitRequest:
       title: PasswordResetInitRequest
@@ -691,36 +779,6 @@ components:
           example: user@example.com
       description: Request to initiate password reset. An email with reset code will
         be sent.
-    TwoFactorVerifyRequest:
-      title: TwoFactorVerifyRequest
-      required:
-      - challengeId
-      - totpCode
-      type: object
-      properties:
-        challengeId:
-          type: string
-          description: Challenge ID received from the login response
-          format: uuid
-        totpCode:
-          type: string
-          description: 6-digit TOTP code from the authenticator app
-          example: "123456"
-      description: Request to verify a 2FA challenge during login
-    Files:
-      title: Files
-      type: object
-      properties:
-        url:
-          type: string
-          format: uri
-        size:
-          type: integer
-          format: int32
-        filename:
-          type: string
-        contentType:
-          type: string
     TwoFactorStatusResponse:
       title: TwoFactorStatusResponse
       type: object
@@ -736,12 +794,125 @@ components:
           type: boolean
           description: Whether 2FA can be enabled (only for PASSWORD users)
       description: Current 2FA status for the authenticated user
+    TwoFactorCodeRequest:
+      title: TwoFactorCodeRequest
+      required:
+      - code
+      type: object
+      properties:
+        code:
+          type: string
+          description: 6-digit TOTP code from the authenticator app
+          example: "000000"
+      description: Request body containing a 6-digit TOTP code
+    GoogleTokenResponse:
+      title: GoogleTokenResponse
+      type: object
+      properties:
+        token:
+          type: string
+          description: Firebase ID token (use as Bearer)
+        refreshToken:
+          type: string
+          description: Refresh token
+        email:
+          type: string
+          description: User email
+        uid:
+          type: string
+          description: Firebase user UID
+        expiresIn:
+          type: string
+          description: Token expiration in seconds
+    TwoFactorSetupResponse:
+      title: TwoFactorSetupResponse
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: Whether setup was successful
+        secret:
+          type: string
+          description: Base32-encoded TOTP secret for manual entry (returned at runtime
+            — not pre-filled in spec)
+        otpauthUri:
+          type: string
+          description: otpauth:// URI for authenticator apps
+        qrCode:
+          type: string
+          description: Base64-encoded PNG QR code as a data URI
+        message:
+          type: string
+          description: Instruction message
+      description: 2FA setup data containing QR code and secret
+    GoogleTokenRequest:
+      title: GoogleTokenRequest
+      required:
+      - applicationId
+      - googleIdToken
+      type: object
+      properties:
+        applicationId:
+          type: string
+          description: Application UUID (collection variable applicationId)
+          format: uuid
+          example: "{{applicationId}}"
+          default: f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1
+        googleIdToken:
+          type: string
+          description: Google ID Token obtained client-side via Google Sign-In SDK
+            (mobile/SPA only — not available in Postman)
+      description: Exchange a Google ID Token for Igniral Firebase tokens
+    TwoFactorVerifyRequest:
+      title: TwoFactorVerifyRequest
+      required:
+      - challengeId
+      - totpCode
+      type: object
+      properties:
+        challengeId:
+          type: string
+          description: Challenge ID received from the login response
+          format: uuid
+        totpCode:
+          type: string
+          description: 6-digit TOTP code from the authenticator app
+          example: "000000"
+      description: Request to verify a 2FA challenge during login
+    Files:
+      title: Files
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+        size:
+          type: integer
+          format: int32
+        filename:
+          type: string
+        contentType:
+          type: string
+  parameters:
+    ApplicationIdQueryParam:
+      name: applicationId
+      in: query
+      description: Application UUID (collection variable applicationId)
+      required: true
+      schema:
+        type: string
+        format: uuid
+        example: "{{applicationId}}"
+        default: f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1
   securitySchemes:
     bearerAuth:
       type: http
-      description: "JWT Bearer Token authentication for external API clients. First,\
-        \ call the /api/oauth/login endpoint with your credentials to obtain an access\
-        \ token. Then use the token in the Authorization header: 'Bearer {accessToken}'"
+      description: |-
+        Use: Bearer {{bearerToken}}
+
+        Obtain the token via POST https://auth.igniral.io/api/oauth/login and set the bearerToken collection variable.
+
+        Required for all 2FA self-service endpoints (/api/user/2fa/*).
       scheme: bearer
       bearerFormat: JWT
     sessionAuth:
@@ -751,3 +922,24 @@ components:
         \ Swagger UI. For external clients (Postman, etc.), use 'bearerAuth' instead."
       name: DASHBOARD_SESSION
       in: cookie
+x-igniral-variables:
+- key: baseUrl
+  value: https://igniralconsumeapi-b69a268a.igniral.io
+  description: Production API server for this application
+- key: applicationId
+  value: f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1
+  description: Application UUID — required for Google Social Login and Postman setup
+- key: bearerToken
+  value: ""
+  description: Firebase idToken from POST /api/oauth/login — required for 2FA setup
+    endpoints
+- key: authUrl
+  value: https://auth.igniral.io
+  description: "Authentication server for login, 2FA, and password reset"
+x-igniral:
+  applicationId: f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1
+  applicationName: IgniralConsumeAPI
+  subdomain: igniralconsumeapi-b69a268a
+  productionBaseUrl: https://igniralconsumeapi-b69a268a.igniral.io
+  authServerUrl: https://auth.igniral.io
+  googleAuthorizeUrl: https://auth.igniral.io/api/oauth/google/authorize?applicationId=f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1

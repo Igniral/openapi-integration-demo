@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+        env:
+          VITE_IGNIRAL_AUTH_URL: https://auth.igniral.io
+          VITE_IGNIRAL_APP_URL: https://your-app-xxxx.igniral.io
+          VITE_IGNIRAL_APPLICATION_ID: f14d779e-dfcf-4e7a-96ee-e92bd1ec33d1
+          VITE_GOOGLE_CLIENT_ID: 000000000000-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.apps.googleusercontent.com
+
+      - run: npm audit --audit-level=high
+        continue-on-error: true

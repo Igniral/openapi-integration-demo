@@ -1,12 +1,16 @@
 /**
  * Login.tsx — Sign-in screen (email + Google + 2FA challenge)
+ *
+ * Google Sign-In uses POST /api/oauth/google/token when VITE_GOOGLE_CLIENT_ID is set
+ * (Google Identity Services). Otherwise falls back to browser redirect authorize flow.
  */
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Loader2, LogIn, Shield, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { buildGoogleAuthorizeUrl, extractToken, loginApi } from '../api/config';
 import { verify2faChallenge } from '../api/twoFactorApi';
+import GoogleSignInButton, { GOOGLE_CLIENT_ID } from '../components/GoogleSignInButton';
 
 const Login: React.FC = () => {
   const [email, setEmail] = useState('');
@@ -26,12 +30,36 @@ const Login: React.FC = () => {
     window.location.href = buildGoogleAuthorizeUrl(redirectUri);
   };
 
-  const finishLogin = (data: { idToken?: string; accessToken?: string }) => {
-    const token = extractToken(data);
-    if (!token) throw new Error('No authentication token received');
-    login(token);
-    navigate('/demo');
-  };
+  const finishLogin = useCallback(
+    (data: {
+      idToken?: string;
+      accessToken?: string;
+      token?: string;
+      refreshToken?: string;
+      email?: string;
+    }) => {
+      const token = extractToken(data);
+      if (!token) throw new Error('No authentication token received');
+      login(token);
+      if (data.refreshToken) localStorage.setItem('igniral_refresh_token', data.refreshToken);
+      if (data.email) localStorage.setItem('igniral_user_email', data.email);
+      navigate('/demo');
+    },
+    [login, navigate],
+  );
+
+  const handleGoogleTokenSuccess = useCallback(
+    (result: { token: string; refreshToken?: string; email?: string }) => {
+      setError('');
+      finishLogin(result);
+    },
+    [finishLogin],
+  );
+
+  const handleGoogleError = useCallback((message: string) => {
+    setError(message);
+    setIsLoading(false);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,9 +156,23 @@ const Login: React.FC = () => {
 
             <div className="divider">or continue with</div>
 
-            <button type="button" className="btn btn-secondary" style={{ width: '100%' }} onClick={handleGoogleSignIn} disabled={isLoading}>
-              Sign in with Google
-            </button>
+            {GOOGLE_CLIENT_ID ? (
+              <GoogleSignInButton
+                onSuccess={handleGoogleTokenSuccess}
+                onError={handleGoogleError}
+                disabled={isLoading}
+              />
+            ) : (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                style={{ width: '100%' }}
+                onClick={handleGoogleSignIn}
+                disabled={isLoading}
+              >
+                Sign in with Google
+              </button>
+            )}
           </>
         ) : (
           <>
