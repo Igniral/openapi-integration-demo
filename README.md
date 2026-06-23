@@ -1,4 +1,4 @@
-# Igniral Consume API Demo
+# OpenAPI Integration Demo
 
 A **GitHub template** for building React apps that consume **Igniral Auth** and your **Igniral App API**. Includes login, OAuth, 2FA, CRUD, file upload, and password recovery — with tutorial comments in the integration layer.
 
